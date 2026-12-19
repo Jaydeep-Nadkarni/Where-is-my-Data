@@ -99,6 +99,14 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 | POST | `/device/network` | device token (desktop) | `{connections:[{day,process,remote_ip,remote_port,protocol:'tcp',remote_host,scope,connections,first_seen,last_seen}]}` max 500 |
 | GET | `/tenants/{id}/network?days=` | analyst+ | programs and destinations from desktop agents (evidence level 1) |
 
+| GET | `/tenants/{id}/ai/status` | viewer+ | engine configured, methods |
+| GET/POST | `/tenants/{id}/policies` | analyst+ | list / `{url, site?}` analyse via ML engine, compare with observed trackers |
+| GET | `/tenants/{id}/policies/{reportId}` | analyst+ | full report with excerpts |
+| GET | `/tenants/{id}/anomaly` | analyst+ | latest anomaly run |
+| POST | `/tenants/{id}/anomaly/run` | analyst+ | `{days}` rank actor-days with Isolation Forest |
+
+ML engine (internal, 127.0.0.1:8100, bearer ML_ENGINE_TOKEN): `GET /health`, `POST /policy/analyse {url}`, `POST /anomaly/score {rows, contamination}`.
+
 ### Planned (not implemented)
 
 - Personal telemetry and policy analysis endpoints.

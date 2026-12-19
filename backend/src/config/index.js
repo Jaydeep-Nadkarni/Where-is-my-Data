@@ -21,6 +21,9 @@ const Schema = z.object({
   // Root of the integrated seed app's storage (shop.db, logs/, data/). Unset: discovery and erasure answer 503.
   SEED_APP_DIR: z.string().min(1).optional(),
   // Have I Been Pwned API key for the personal email breach check (D37). Empty: the check is disabled.
+  // Internal ML engine (Phase 8). Both must be set for policy analysis and anomaly ranking.
+  ML_ENGINE_URL: url(['http:', 'https:']).optional(),
+  ML_ENGINE_TOKEN: z.string().optional().transform((v) => (v && v.trim()) || null),
   HIBP_API_KEY: z.string().optional().transform((v) => (v && v.trim()) || null),
 });
 
@@ -46,6 +49,8 @@ export function loadConfig(env = process.env) {
     cookieSecure: c.COOKIE_SECURE ? c.COOKIE_SECURE === 'true' : c.NODE_ENV === 'production',
     // Relative paths are taken from the repository root (where .env lives), not the process cwd.
     hibpApiKey: c.HIBP_API_KEY,
+    mlEngineUrl: c.ML_ENGINE_URL ?? null,
+    mlEngineToken: c.ML_ENGINE_TOKEN,
     seedAppDir: c.SEED_APP_DIR ? (isAbsolute(c.SEED_APP_DIR) ? c.SEED_APP_DIR : resolve(REPO_ROOT, c.SEED_APP_DIR)) : null,
   });
 }

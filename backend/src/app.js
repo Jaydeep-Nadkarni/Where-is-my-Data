@@ -30,13 +30,14 @@ import { createDevicesService, devicesRoutes } from './modules/devices/devices.j
 import { createWebsitesService, websitesRoutes } from './modules/websites/websites.js';
 import { createBreachService, breachRoutes } from './modules/breach/breachCheck.js';
 import { createNetworkService, networkRoutes } from './modules/network/network.js';
+import { createAiService, aiRoutes } from './modules/ai/ai.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
 
 // deps: { config, pool, redis, logger, signer?, passwordParams?, rateLimits?, mountExtraRoutes? }
 // When signer is absent only the health module is mounted (used by infrastructure-level tests).
-export function createApp({ config, pool, redis, logger, signer, passwordParams, rateLimits, mountExtraRoutes, hibpFetch }) {
+export function createApp({ config, pool, redis, logger, signer, passwordParams, rateLimits, mountExtraRoutes, hibpFetch, mlFetch }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false); // set explicitly when deployed behind Nginx
@@ -93,6 +94,8 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, websitesRoutes({ tenantsService, websites: createWebsitesService({ pool }) }));
     app.use(API_PREFIX, breachRoutes({ tenantsService, breach, rateLimiter }));
     app.use(API_PREFIX, networkRoutes({ tenantsService, network: createNetworkService({ pool }) }));
+    const ai = createAiService({ pool, audit, mlUrl: config.mlEngineUrl, mlToken: config.mlEngineToken, ...(mlFetch ? { fetchImpl: mlFetch } : {}) });
+    app.use(API_PREFIX, aiRoutes({ tenantsService, ai, rateLimiter }));
     app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService, lineage, erasure, retention, incidents, devices };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware

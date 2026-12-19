@@ -1,0 +1,72 @@
+{
+ "dataset": "eval/clauses.jsonl",
+ "sentences": 40,
+ "method": "rules-v1",
+ "micro_precision": 1.0,
+ "micro_recall": 0.76,
+ "per_category": {
+  "data_collection": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 4,
+   "fp": 0,
+   "fn": 0
+  },
+  "purposes": {
+   "precision": 1.0,
+   "recall": 0.75,
+   "tp": 3,
+   "fp": 0,
+   "fn": 1
+  },
+  "third_party_sharing": {
+   "precision": 1.0,
+   "recall": 0.57,
+   "tp": 4,
+   "fp": 0,
+   "fn": 3
+  },
+  "retention": {
+   "precision": 1.0,
+   "recall": 0.83,
+   "tp": 5,
+   "fp": 0,
+   "fn": 1
+  },
+  "deletion": {
+   "precision": 1.0,
+   "recall": 0.75,
+   "tp": 3,
+   "fp": 0,
+   "fn": 1
+  },
+  "consent_withdrawal": {
+   "precision": 1.0,
+   "recall": 0.5,
+   "tp": 2,
+   "fp": 0,
+   "fn": 2
+  },
+  "cookies_tracking": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 5,
+   "fp": 0,
+   "fn": 0
+  },
+  "international_transfers": {
+   "precision": 1.0,
+   "recall": 0.67,
+   "tp": 2,
+   "fp": 0,
+   "fn": 1
+  },
+  "security": {
+   "precision": 1.0,
+   "recall": 0.75,
+   "tp": 3,
+   "fp": 0,
+   "fn": 1
+  }
+ }
+}

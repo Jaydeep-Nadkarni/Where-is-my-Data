@@ -17,6 +17,8 @@ import Personal from './pages/Personal.jsx';
 import Websites from './pages/Websites.jsx';
 import Devices from './pages/Devices.jsx';
 import Security from './pages/Security.jsx';
+import Policies from './pages/Policies.jsx';
+import AiIntelligence from './pages/AiIntelligence.jsx';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -26,13 +28,13 @@ const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/personal', label: 'Personal Privacy', icon: User },
   { to: '/websites', label: 'Websites and Trackers', icon: Globe },
-  { to: '/policies', label: 'Privacy Policies', icon: FileText, phase: 'Phase 8 (policy intelligence)' },
+  { to: '/policies', label: 'Privacy Policies', icon: FileText },
   { to: '/consent', label: 'Consent Management', icon: ShieldCheck, enterprise: true },
   { to: '/lineage', label: 'Data Lineage', icon: Network, enterprise: true },
   { to: '/erasure', label: 'Erasure Management', icon: Eraser, enterprise: true },
   { to: '/security', label: 'Security Monitoring', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: Siren, enterprise: true },
-  { to: '/ai', label: 'AI Intelligence', icon: Brain, phase: 'Phase 8 (ML engine)' },
+  { to: '/ai', label: 'AI Intelligence', icon: Brain },
   { to: '/devices', label: 'Devices', icon: Monitor },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -87,6 +89,8 @@ export default function App() {
             <Route path="/websites/*" element={<Websites />} />
             <Route path="/devices" element={<Devices />} />
             <Route path="/security" element={<Security />} />
+            <Route path="/policies/*" element={<Policies />} />
+            <Route path="/ai" element={<AiIntelligence />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

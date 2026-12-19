@@ -29,6 +29,9 @@ if not exist keys\audit_ed25519.pem (
 echo Applying database migrations...
 call npm run migrate || (echo Migrations failed. & exit /b 1)
 
+echo Starting ML engine on http://127.0.0.1:8100 ...
+start "WIMD ml-engine" /d "%~dp0ml-engine" cmd /k python -m uvicorn wimd_ml.app:app --host 127.0.0.1 --port 8100
+
 echo Starting backend on http://127.0.0.1:4000 ...
 start "WIMD backend" cmd /k "npm run dev:backend"
 
