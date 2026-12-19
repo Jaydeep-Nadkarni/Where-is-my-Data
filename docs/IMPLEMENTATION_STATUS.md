@@ -1,6 +1,6 @@
 # Where is my Data? — Implementation Status
 
-Last updated: 2026-12-20 (end of Phase 4)
+Last updated: 2026-12-20 (end of Phase 5)
 
 ## Completed and tested
 
@@ -23,6 +23,7 @@ Last updated: 2026-12-20 (end of Phase 4)
 | Storage registry (10 assets) and lineage (10 edges), single-tenant binding | `backend/src/adapters/seed/manifest.js`, `modules/lineage/` | integration |
 | Discovery across SQLite, logs, analytics JSON, export, cache, backup; strong vs uncertain matches | `backend/src/adapters/seed/seedAdapter.js` | integration (user_402: 25 locations) |
 | Erasure: request → identity → plan (legal hold, dependencies) → execute → verify → signed certificate; retry-safe, locked, partial failures recorded | `backend/src/modules/erasure/` | integration (`erasure.test.js`) |
+| Dashboard (`apps/dashboard`): login/register, workspace switcher, Overview (live DB counts, events chart), Consent, Data Lineage (React Flow + discovery), Erasure (full workflow + certificate verify), Incidents (review, evidence, drafts), Settings (integration, service tokens, members, audit integrity). Simulated / suspected / unverified labels throughout | `apps/dashboard/` | built; clicked through against the live backend and a scratch seed copy: consent block, 3 incidents, discovery of 25 locations, erasure of user_402 to a valid certificate |
 | Breach detection: outbox worker, bulk-export and read-burst rules, incidents with evidence, exact affected subjects, human-only lifecycle, drafts | `backend/src/modules/incidents/`, migration 0004 | integration (`incidents.test.js`) on the real seed app |
 | Retention: schedules, simulated advance notice, expiry through the erasure workflow, legal hold | `backend/src/modules/retention/` | integration |
 
@@ -55,8 +56,10 @@ Last updated: 2026-12-20 (end of Phase 4)
 - Local `.env` uses `POSTGRES_PORT=5433` because 5432 is taken by another project on the dev machine.
 - The dev database contains one demo account (`demo.owner@example.test`) and a demo enterprise tenant from the live run.
 
-## Next tasks (Phase 5: dashboard)
+## Next tasks (Phase 6: browser extension)
 
-1. React/Vite/Tailwind dashboard with personal and enterprise navigation, backed by the existing APIs.
-2. Consent, erasure, lineage (React Flow) and incident screens; labels for simulated and unverified data.
-3. Socket.IO for live incident and erasure updates.
+1. MV3 extension: webRequest observation (metadata only), first/third-party classification, tracker registry.
+2. Device enrolment and revocation; ingest to the backend; Personal Privacy and Websites pages.
+3. Socket.IO live updates for the dashboard.
+
+Dashboard gaps: no automated UI tests yet; no live push; bundle is one 950 kB chunk (code splitting later).

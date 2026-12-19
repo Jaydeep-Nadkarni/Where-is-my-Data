@@ -112,7 +112,7 @@ export function Table({ columns, rows, onRow, empty = 'Nothing here yet.' }) {
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.id ?? i} onClick={onRow ? () => onRow(r) : undefined} className={`border-b border-zinc-800/60 ${onRow ? 'cursor-pointer hover:bg-zinc-800/40' : ''}`}>
-              {columns.map((c) => <td key={c.key} className="px-3 py-2 align-top text-zinc-300">{c.render ? c.render(r) : r[c.key]}</td>)}
+              {columns.map((c) => <td key={c.key} className="whitespace-nowrap px-3 py-2 align-top text-zinc-300 [&_.min-w-56]:whitespace-normal">{c.render ? c.render(r) : r[c.key]}</td>)}
             </tr>
           ))}
         </tbody>

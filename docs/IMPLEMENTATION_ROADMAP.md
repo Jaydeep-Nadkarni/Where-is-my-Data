@@ -9,7 +9,7 @@ Priority: get the enterprise governance slice working end to end on the seed (it
 | 2 Core backend | auth, tenants, RBAC, audit chain, event ingest | Done 2026-12-20 (see IMPLEMENTATION_STATUS.md) |
 | 3 Governance | consent + seed hook; storage registry; discovery; erasure; retention; certificates | Done 2026-12-20: mandatory consent test and tests 6–11 pass (see IMPLEMENTATION_STATUS.md) |
 | 4 Breach | export/access events, rules, incidents, impact analysis, drafts | Done 2026-12-20: mandatory tests 12–15 pass |
-| 5 Dashboard | React/Vite/Tailwind; personal and enterprise navigation; live updates | Mandatory test 18 |
+| 5 Dashboard | React/Vite/Tailwind; personal and enterprise navigation; live updates | Done 2026-12-20 except live push (Socket.IO): enterprise screens on real data, clicked through end to end |
 | 6 Extension | MV3 webRequest observation, classification, policy discovery | Mandatory test 16 |
 | 7 Desktop | Electron + Windows agent (`GetExtendedTcpTable`/ETW) | pause/resume, sync tests |
 | 8 AI/ML | FastAPI service: domain classifier, anomaly, policy analyser | Mandatory test 17 + evaluation report |

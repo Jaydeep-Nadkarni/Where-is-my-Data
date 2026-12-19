@@ -102,7 +102,7 @@ function Detail() {
       )}
       <Card title="Storage actions">
         <Table rows={r.actions} empty="No plan yet." columns={[
-          { key: 'asset', label: 'Storage' }, { key: 'strategy', label: 'Strategy' }, { key: 'planned_count', label: 'Found' },
+          { key: 'asset', label: 'Storage' }, { key: 'strategy', label: 'Strategy', render: (a) => <span className="block min-w-56">{a.strategy}</span> }, { key: 'planned_count', label: 'Found' },
           { key: 'processed_count', label: 'Processed', render: (a) => a.processed_count ?? '—' }, { key: 'uncertain', label: 'Uncertain' },
           { key: 'outcome', label: 'Outcome', render: (a) => <Badge tone={statusTone(a.outcome)}>{a.outcome}</Badge> },
           { key: 'verification', label: 'Verification', render: (a) => (a.verification === 'verified' ? <Evidence.Verified /> : <Badge tone={statusTone(a.verification)}>{a.verification}</Badge>) },
