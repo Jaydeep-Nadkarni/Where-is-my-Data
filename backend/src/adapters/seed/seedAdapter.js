@@ -13,9 +13,12 @@ const USER_PII = ['name', 'email', 'phone', 'dob', 'city', 'pincode', 'address']
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const pseudonymFor = (requestId, ref) => `erased_${sha(`${requestId}:${ref}`).slice(0, 12)}`;
 
-export class ConcurrentModificationError extends Error {}
+export class ConcurrentModificationError extends Error {
+  constructor(message) { super(message); this.name = 'ConcurrentModificationError'; }
+}
 
-export function createSeedAdapter({ rootDir }) {
+// beforeReplace: test-only hook, called after the new content is written to a temp file and before the swap.
+export function createSeedAdapter({ rootDir, beforeReplace }) {
   const root = resolve(rootDir);
   const file = (rel) => {
     const p = resolve(root, rel);
@@ -164,6 +167,7 @@ export function createSeedAdapter({ rootDir }) {
     if (!changed) return { processed: 0, before_hash: sha(before), after_hash: sha(before) };
     const tmp = `${p}.wimd-tmp`;
     writeFileSync(tmp, content, { flag: 'w' });
+    beforeReplace?.(rel);
     const now = statSync(p);
     if (now.size !== st.size || now.mtimeMs !== st.mtimeMs) { rmSync(tmp, { force: true }); throw new ConcurrentModificationError(`${rel} changed during erasure; retry`); }
     renameSync(tmp, p);

@@ -19,6 +19,10 @@ import { createServiceTokenService, serviceTokenRoutes } from './modules/service
 import { createEventsService, eventsRoutes } from './modules/events/events.js';
 import { createConsentService } from './modules/consent/consent.service.js';
 import { consentRoutes } from './modules/consent/consent.routes.js';
+import { createLineageService } from './modules/lineage/lineage.service.js';
+import { createErasureService } from './modules/erasure/erasure.service.js';
+import { createRetentionService } from './modules/retention/retention.service.js';
+import { governanceRoutes } from './modules/erasure/governance.routes.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
@@ -59,6 +63,11 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     const eventsService = createEventsService({ pool });
     const rateLimiter = createRateLimiter(redis);
     const consentService = createConsentService({ pool, audit });
+    // Read at call time: tests point app.locals.seedAppDir at a scratch copy of the seed app.
+    const getSeedDir = () => app.locals.seedAppDir ?? config.seedAppDir ?? null;
+    const lineage = createLineageService({ pool, audit, getSeedDir });
+    const erasure = createErasureService({ pool, audit, signer, lineage });
+    const retention = createRetentionService({ pool, audit, erasure, lineage, allowSimulatedTime: config.env !== 'production' });
 
     app.use(API_PREFIX, loadSession(authService), requireCsrf());
     app.use(API_PREFIX, authRoutes({ authService, tenantsService, rateLimiter, cookieSecure: config.cookieSecure, rateLimits }));
@@ -67,7 +76,8 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, serviceTokenRoutes({ serviceTokens, tenantsService }));
     app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
     app.use(API_PREFIX, consentRoutes({ pool, consentService, auditService: audit, tenantsService, serviceTokens }));
-    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService };
+    app.use(API_PREFIX, governanceRoutes({ tenantsService, lineage, erasure, retention }));
+    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService, lineage, erasure, retention };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware
 

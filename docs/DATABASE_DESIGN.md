@@ -13,6 +13,8 @@ Counts: users 500, orders 1,037, tickets 191, marketing_list 361. FK enforcement
 
 Policy: Where is my Data? does not alter the seed schema. Any Where is my Data? bookkeeping lives in PostgreSQL. (If a local table is ever needed in `shop.db`, it will be additive and approved first.)
 
+Erasure changes seed **data**, never its schema: `users` rows are anonymised in place (id and created_at kept), order shipping fields are nulled, the subject's ticket messages are replaced, the marketing_list row is deleted. `PRAGMA foreign_key_check` and `integrity_check` run after every erasure.
+
 ## Part B — PostgreSQL governance DB
 
 ### Implemented (migrations 0001–0002)
@@ -30,6 +32,24 @@ Policy: Where is my Data? does not alter the seed schema. Any Where is my Data? 
 | ingested_events | event outbox, idempotent by `event_id` | RLS by tenant |
 
 Runtime role: application connections run as `wimd_app` (startup option `-c role=wimd_app`), a non-owner role, so RLS and the narrowed grants apply. Context is transaction-local: `app.tenant_id` for tenant scope, `app.system = on` for the system chain and token lookup.
+
+### Implemented (migration 0003, Phase 3)
+
+| Table | Purpose | Protection |
+|---|---|---|
+| data_subjects | subject per tenant by `external_ref` (seed id, e.g. `user_402`); `legal_hold`, `erased_at` | RLS |
+| consent_purposes | purpose key, fields[], current notice version | RLS |
+| consent_records | current state per (subject, purpose, field); no row = never granted | RLS; written only with a consent-chain event in the same transaction |
+| consent_decisions | every allow/deny enforcement decision | RLS; wimd_app SELECT/INSERT only |
+| (consent history) | lives in `audit_events` under chain `consent:<tenant>` | hash-chained, append-only |
+| integrations | binds the seed app to exactly one tenant (`UNIQUE(kind)`) | RLS |
+| data_assets | storage registry: key, type, location, subject key, personal and business fields, discovery, erasure and verification methods | RLS |
+| data_lineage | from/to asset, relation (`foreign_key`, `copy`, `derived`, `logged_by`, `linked_by_contact`), evidence | RLS |
+| erasure_requests | kind, status, identity method, plan, identifiers (raw until certificate, then digests); one open request per subject | RLS |
+| erasure_actions | per asset: planned/processed counts, outcome, verification, before/after SHA-256, attempts, error | RLS |
+| erasure_certificates | signed body, body hash, key id | RLS; append-only trigger |
+| retention_schedules | due date, notice days, status; one active per subject | RLS |
+| notifications | advance and completion notices, `simulated` only | RLS; wimd_app SELECT/INSERT only |
 
 ### Planned (later phases)
 

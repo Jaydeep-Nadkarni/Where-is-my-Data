@@ -2,7 +2,7 @@
 // Uses a separate database (TEST_DATABASE_URL) which it drops and recreates, never DATABASE_URL.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, cpSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, cpSync, rmSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import pg from 'pg';
@@ -35,11 +35,13 @@ before(async () => {
 after(async () => { await pool?.end(); redis?.disconnect(); });
 
 test('migrations apply once, then report up to date', async () => {
+  const onDisk = readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
+  assert.ok(onDisk.length >= 3);
   const first = await migrateUp(pool);
-  assert.deepEqual(first, ['0001_foundation.sql', '0002_identity_tenancy_audit.sql']);
+  assert.deepEqual(first, onDisk);
   assert.deepEqual(await migrateUp(pool), []);
   const s = await status(pool);
-  assert.equal(s.applied.length, 2);
+  assert.equal(s.applied.length, onDisk.length);
   assert.equal(s.pending.length, 0);
   const { rows } = await pool.query("SELECT extname FROM pg_extension WHERE extname IN ('pgcrypto','citext') ORDER BY 1");
   assert.deepEqual(rows.map((r) => r.extname), ['citext', 'pgcrypto']);

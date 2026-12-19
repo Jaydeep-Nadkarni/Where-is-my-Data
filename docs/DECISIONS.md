@@ -3,12 +3,12 @@
 | # | Date | Decision | Status | Reason |
 |---|---|---|---|---|
 | D1 | 2026-12-20 | Keep seed at `seed_app/` (not `seed-app/`) | Proposed | README and run instructions use this path; renaming has no benefit |
-| D2 | 2026-12-20 | Enforce consent with an in-process hook in `app.py`, fail-closed, no caching | **Needs approval** | Only option that cannot be bypassed by calling the seed directly; README permits hooks; ~3 added lines |
-| D3 | 2026-12-20 | Erase by anonymising in place; never delete `users` rows | Proposed | FK enforcement is off, so deletes would orphan orders silently; orders must stay as business records |
-| D4 | 2026-12-20 | Identity keys for destructive actions: subject id, exact normalised email, exact E.164 phone only | Proposed | 126 names are shared by 298 users |
-| D5 | 2026-12-20 | Seed adapter written in Node (backend) using `node:sqlite`, fallback `better-sqlite3` | Proposed | Keeps erasure transactions in the backend; `node:sqlite` verified to open shop.db on Node 22.23 |
+| D2 | 2026-12-20 | Enforce consent with an in-process hook in `app.py`, fail-closed, no caching | **Default, implemented (user may override)** | Only option that cannot be bypassed by calling the seed directly; README permits hooks; ~3 added lines |
+| D3 | 2026-12-20 | Erase by anonymising in place; never delete `users` rows | Decided, implemented | FK enforcement is off, so deletes would orphan orders silently; orders must stay as business records |
+| D4 | 2026-12-20 | Identity keys for destructive actions: subject id, exact normalised email, exact E.164 phone only | Decided, implemented | 126 names are shared by 298 users |
+| D5 | 2026-12-20 | Seed adapter written in Node (backend) using `node:sqlite`, fallback `better-sqlite3` | Decided, implemented (`node:sqlite`, no fallback needed) | Keeps erasure transactions in the backend; `node:sqlite` verified to open shop.db on Node 22.23 |
 | D6 | 2026-12-20 | Product name: "Where is my Data?" | Decided by user | Confirmed by the user on 2026-12-19 |
-| D7 | 2026-12-20 | access.log: pseudonymise subject id on erasure | **Needs approval** | It is security evidence but still links to the person |
+| D7 | 2026-12-20 | access.log: pseudonymise subject id on erasure | **Default, implemented (user may override)** | It is security evidence but still links to the person |
 | D8 | 2026-12-20 | Never run `seed.py` in place; keep a hashed pristine copy | Proposed | It deletes shop.db and rewrites all files |
 | D9 | 2026-12-20 | Code identifier prefix `WIMD` (env vars `WIMD_*`, `wimd_hook.py`, DB `wimd`) | Proposed | The product name has spaces and a question mark, so code needs a short slug |
 | D10 | 2026-12-20 | Phase 1 scope follows the master instructions: auth and tenants move to Phase 2 | Decided | User asked for Phase 1 only; master instructions list auth under Phase 2 |
@@ -22,3 +22,11 @@
 | D18 | 2026-12-20 | One hash chain per tenant plus a system chain; Ed25519 checkpoints on request | Decided | Per-tenant verification; checkpoints make tail deletion detectable |
 | D19 | 2026-12-20 | Ingested events go to a Postgres outbox; BullMQ workers added in Phase 4 | Decided | No queue without a consumer yet; outbox keeps events durable and idempotent |
 | D20 | 2026-12-20 | Integration test Redis uses logical DB 15 | Decided | Keeps test rate-limit counters out of the development DB |
+| D21 | 2026-12-20 | Uncertain matches (name only, or a phone number on another account's record) are reported in the plan and certificate and never changed | Decided | Avoids erasing another person's data on a weak match; matches D4 |
+| D22 | 2026-12-20 | Erasure certificates are signed with the audit Ed25519 key under their own signing domain (`wimd-doc-erasure-certificate-v1`) | Decided | One key to protect; a certificate signature can never be replayed as an audit checkpoint |
+| D23 | 2026-12-20 | Raw identifiers are stored on the erasure request only between planning and certificate issue, then replaced by SHA-256 digests | Decided | Logs and files can only be searched with raw values; afterwards the platform should not keep them |
+| D24 | 2026-12-20 | A certificate is issued automatically only when every storage location verified; with exceptions, retry or finalise explicitly (certificate then lists the exceptions) | Decided | A certificate must describe what actually happened, and must not end retries silently |
+| D25 | 2026-12-20 | Retention runs on request (`POST /retention/run`), synchronously; `as_of` simulation only outside production. A BullMQ scheduler follows in Phase 4 | Decided | Keeps the demo deterministic without a queue consumer yet |
+| D26 | 2026-12-20 | Advance notices and completion notices are recorded as `simulated`; nothing is sent | Decided | No mail or SMS channel exists; nothing must claim a message was delivered |
+| D27 | 2026-12-20 | `email_otp_simulated` is accepted as an identity method for the demo and is flagged as simulated in the audit event and certificate | Decided | No OTP channel yet; the certificate must not overstate identity assurance |
+| D28 | 2026-12-20 | Seed storage location comes from `SEED_APP_DIR` (relative paths resolve from the repo root); tests point it at scratch copies | Decided | Tests and demos never touch `seed_app/` data |
