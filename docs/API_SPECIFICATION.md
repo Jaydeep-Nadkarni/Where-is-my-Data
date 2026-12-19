@@ -1,4 +1,4 @@
-# PRIVARA — API Specification
+# Where is my Data? — API Specification
 
 ## Part A — Seed app API (existing, unchanged) [VERIFIED-RUN]
 
@@ -13,7 +13,7 @@ Base: `http://localhost:8000`. No auth.
 
 [PROPOSED] With the hook enabled, marketing send for a subject without granted `marketing` consent (fields `phone`, `name`) returns `403 {"error":"consent_required","purpose":"marketing"}` and logs nothing personal.
 
-## Part B — PRIVARA backend API [PROPOSED, not implemented]
+## Part B — Where is my Data? backend API [PROPOSED, not implemented]
 
 Conventions: `/api/v1`, JSON, cookie session + CSRF token for browsers, device tokens for extension/desktop, service token for `/internal`. Errors: `{"error":{"code","message","details"}}`. All list endpoints paginated and tenant-scoped.
 

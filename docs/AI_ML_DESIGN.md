@@ -1,4 +1,4 @@
-# PRIVARA — AI/ML Design
+# Where is my Data? — AI/ML Design
 
 Status: proposed. No model exists yet; no accuracy claims are made.
 

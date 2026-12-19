@@ -1,4 +1,4 @@
-# PRIVARA — Product Requirements
+# Where is my Data? — Product Requirements
 
 Status: draft from Phase 0. The competition problem statement (CodeBharat 2026, PS 6) and its seed app are the primary acceptance specification. The only written requirement sources available are `Claude.md` and the user's master instructions; the original PS 6 text has not been supplied as a file. **Action: add the official problem statement to `docs/` so it can be quoted directly.**
 

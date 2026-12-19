@@ -1,4 +1,4 @@
-# PRIVARA — System Architecture
+# Where is my Data? — System Architecture
 
 Status: proposed (Phase 0). Nothing below is implemented yet except the seed app.
 
@@ -10,13 +10,13 @@ Status: proposed (Phase 0). Nothing below is implemented yet except the seed app
  Dashboard (React)─┘            │        │  PostgreSQL (governance DB)          └─ Redis + BullMQ (jobs)
                                 │        │  Socket.IO (live updates)
                                 │        └─ Seed adapter ── shop.db / JSON / logs (seed_app/)
-                                └── seed_app/app.py :8000 ── privara_hook.py ──> backend internal API
+                                └── seed_app/app.py :8000 ── wimd_hook.py ──> backend internal API
 ```
 
 ## Seed integration (verified facts drive this design; see PHASE0_INSPECTION_REPORT.md)
 
-- The seed stays independently runnable with `python app.py`. With `PRIVARA_ENABLED` unset it behaves exactly as originally.
-- **Enforcement**: a stdlib-only `privara_hook.py` is called inside `app.py` before marketing send. It calls `POST /internal/v1/consent/check` with a service token. Any error or timeout returns "deny" (fail-closed). No consent caching, so withdrawal applies to the very next request.
+- The seed stays independently runnable with `python app.py`. With `WIMD_ENABLED` unset it behaves exactly as originally.
+- **Enforcement**: a stdlib-only `wimd_hook.py` is called inside `app.py` before marketing send. It calls `POST /internal/v1/consent/check` with a service token. Any error or timeout returns "deny" (fail-closed). No consent caching, so withdrawal applies to the very next request.
 - **Telemetry**: the same hook posts access/export events (endpoint, actor, table, row ids, columns, row count). If the backend is unreachable, events go to an append-only spool file and are replayed.
 - **Discovery/erasure**: the backend seed adapter operates on files directly, guided by the storage registry. Each storage adapter implements `discover(subject)`, `plan(subject)`, `execute(plan)`, `verify(subject)`.
 - **Isolation**: in Docker the seed listens only on an internal network reachable by the backend/gateway.

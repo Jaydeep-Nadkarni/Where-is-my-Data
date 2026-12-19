@@ -1,4 +1,4 @@
-# PRIVARA — Privacy Intelligence & Governance Platform
+# Where is my Data? — Privacy Intelligence & Governance Platform
 
 CodeBharat 2026, PS 6. Status: Phase 0 (inspection) complete; no platform code yet.
 
