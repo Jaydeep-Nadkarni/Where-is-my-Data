@@ -24,6 +24,9 @@ const redis = createRedis(config.redisUrl);
 redis.connect().catch(() => logger.warn('redis not reachable at startup; auth endpoints will return 503 until it is'));
 const app = createApp({ config, pool, redis, logger, signer });
 
+// Detection worker: polls the event outbox (decision D29).
+const stopWorker = app.locals.services.incidents.startWorker();
+
 const server = app.listen(config.http.port, config.http.host, () => {
   logger.info({ host: config.http.host, port: config.http.port, env: config.env, audit_key_id: signer.keyId }, 'backend listening');
 });
@@ -33,6 +36,7 @@ async function shutdown(signal) {
   if (stopping) return;
   stopping = true;
   logger.info({ signal }, 'shutting down');
+  stopWorker();
   server.close();
   await Promise.allSettled([pool.end(), redis.quit()]);
   process.exit(0);

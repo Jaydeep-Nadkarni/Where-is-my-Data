@@ -18,6 +18,9 @@ export const PERMISSIONS = Object.freeze({
   'erasure.read': 'analyst',
   'erasure.manage': 'admin',
   'retention.manage': 'admin',
+  'incidents.read': 'analyst',
+  'incidents.triage': 'analyst',   // DETECTED → TRIAGE → INVESTIGATING
+  'incidents.decide': 'admin',     // CONFIRMED / FALSE_POSITIVE / CONTAINMENT / RESOLVED
 });
 
 export function can(role, permission) {

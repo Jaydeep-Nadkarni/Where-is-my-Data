@@ -1,6 +1,6 @@
 # Where is my Data? — Implementation Status
 
-Last updated: 2026-12-20 (end of Phase 3)
+Last updated: 2026-12-20 (end of Phase 4)
 
 ## Completed and tested
 
@@ -23,10 +23,12 @@ Last updated: 2026-12-20 (end of Phase 3)
 | Storage registry (10 assets) and lineage (10 edges), single-tenant binding | `backend/src/adapters/seed/manifest.js`, `modules/lineage/` | integration |
 | Discovery across SQLite, logs, analytics JSON, export, cache, backup; strong vs uncertain matches | `backend/src/adapters/seed/seedAdapter.js` | integration (user_402: 25 locations) |
 | Erasure: request → identity → plan (legal hold, dependencies) → execute → verify → signed certificate; retry-safe, locked, partial failures recorded | `backend/src/modules/erasure/` | integration (`erasure.test.js`) |
+| Breach detection: outbox worker, bulk-export and read-burst rules, incidents with evidence, exact affected subjects, human-only lifecycle, drafts | `backend/src/modules/incidents/`, migration 0004 | integration (`incidents.test.js`) on the real seed app |
 | Retention: schedules, simulated advance notice, expiry through the erasure workflow, legal hold | `backend/src/modules/retention/` | integration |
 
 ## Test results (2026-12-20)
 
+- Phase 4 run (2026-12-20): unit backend 30/30, schemas 5/5; integration **60/60** (adds incidents 10); `npm audit` 0; seed:verify pristine 20/20. Mandatory 12–15 covered: bulk export detection, affected-subject accuracy (orders mapped to owners, checked against shop.db), repeated events merged, read burst, false positives, lifecycle with human confirmation, drafts.
 - Phase 3 run (2026-12-20): `npm test` backend 27/27, schemas 5/5; `npm run test:integration` **50/50** (infra 7, phase2 19, consent 8, erasure 16); `npm audit` 0 vulnerabilities; `npm run seed:verify` pristine 20/20 match, working copy differs only in `app.py` (the hook, by design).
 - Mandatory tests now covered: consent grant → permitted send → withdraw → blocked → audit (on the real seed app); 6 discovery across storage layers; 7 erasure/anonymisation; 8 order business fields preserved; 9 referential integrity; 10 per-storage verification; 11 signed certificate. Also: legal hold, uncertain matches untouched, partial failure and retry, concurrent execute, concurrent file write, retention notice then erasure.
 - Phase 2 run: `npm test`: backend 23/23, schemas 5/5 pass.
@@ -53,9 +55,8 @@ Last updated: 2026-12-20 (end of Phase 3)
 - Local `.env` uses `POSTGRES_PORT=5433` because 5432 is taken by another project on the dev machine.
 - The dev database contains one demo account (`demo.owner@example.test`) and a demo enterprise tenant from the live run.
 
-## Next tasks (Phase 4: breach and security intelligence)
+## Next tasks (Phase 5: dashboard)
 
-1. Outbox worker (BullMQ) consuming seed telemetry (`seed.admin_export`, `seed.user_read`).
-2. Rules for bulk export, unusual access volume and sensitive-field access; incident lifecycle with human confirmation.
-3. Affected-subject and affected-field calculation from event record ids; regulator and alert drafts.
-4. Scheduled retention runs and audit checkpoints.
+1. React/Vite/Tailwind dashboard with personal and enterprise navigation, backed by the existing APIs.
+2. Consent, erasure, lineage (React Flow) and incident screens; labels for simulated and unverified data.
+3. Socket.IO for live incident and erasure updates.

@@ -71,7 +71,18 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 | POST | `/retention/schedules/{sid}/cancel` | admin+ | |
 | POST | `/tenants/{id}/retention/run` | admin+ | `{as_of?}` (simulation, refused in production). Per schedule: legal hold → blocked; notice window → simulated notice; due and notified → retention erasure through the same workflow |
 
+### Implemented and tested (Phase 4)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/tenants/{id}/incidents?status&limit` | analyst+ | with affected-subject counts |
+| GET | `/tenants/{id}/incidents/{iid}` | analyst+ | evidence (event summaries, no personal values), history, affected summary by field, allowed transitions |
+| GET | `/tenants/{id}/incidents/{iid}/affected?limit&offset` | analyst+ | subject refs, fields, basis |
+| GET | `/tenants/{id}/incidents/{iid}/drafts` | analyst+ | internal alert, affected-person notice, regulator report; all `sent:false` |
+| POST | `/tenants/{id}/incidents/{iid}/transition` | analyst+ (triage), admin+ (decisions) | `{to, note?}`; note required for decisions; 409 on invalid transition |
+| POST | `/tenants/{id}/detection/run` | admin+ | runs the detector now (the worker also runs every 5 s) |
+
 ### Planned (not implemented)
 
-- Incidents, breach detection, personal telemetry and policy analysis endpoints (Phase 4 onwards).
+- Personal telemetry and policy analysis endpoints.
 - Scheduled retention runs (BullMQ) and live updates (Socket.IO).

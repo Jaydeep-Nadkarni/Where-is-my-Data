@@ -1,6 +1,6 @@
 # Where is my Data? — System Architecture
 
-Status: Phase 3. Implemented: backend foundation, auth, tenants/RBAC, audit chain, event ingest, consent with the seed hook, storage registry and lineage, discovery, erasure with certificates, retention. Everything else below is proposed.
+Status: Phase 3. Implemented: backend foundation, auth, tenants/RBAC, audit chain, event ingest, consent with the seed hook, storage registry and lineage, discovery, erasure with certificates, retention, breach detection with incidents. Everything else below is proposed.
 
 ## Components
 
@@ -27,7 +27,7 @@ auth, tenants, devices, consent, audit, lineage (storage registry + discovery), 
 
 ## Event pipeline
 
-All producers (seed hook, extension, desktop agent, internal services) emit the shared envelope `{event_id, source, type, occurred_at, actor{type,id,verified}, evidence_level?, payload}` (`packages/schemas`). The tenant comes from the service token, never from the payload. **Implemented (Phase 2):** `POST /api/v1/internal/events` validates and stores events idempotently in `ingested_events`, which acts as an outbox (`processed_at IS NULL`). **Planned (Phase 4):** BullMQ workers read the outbox for detection rules and anomaly scoring, and Socket.IO broadcasts summaries.
+All producers (seed hook, extension, desktop agent, internal services) emit the shared envelope `{event_id, source, type, occurred_at, actor{type,id,verified}, evidence_level?, payload}` (`packages/schemas`). The tenant comes from the service token, never from the payload. **Implemented (Phase 2):** `POST /api/v1/internal/events` validates and stores events idempotently in `ingested_events`, which acts as an outbox (`processed_at IS NULL`). **Implemented (Phase 4):** an in-process poller (`modules/incidents`, decision D29) reads the outbox with SKIP LOCKED, runs deterministic rules and records incidents. **Planned:** ML anomaly scoring (advisory) and Socket.IO broadcasts.
 
 ## Authority boundaries
 

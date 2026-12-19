@@ -23,6 +23,8 @@ import { createLineageService } from './modules/lineage/lineage.service.js';
 import { createErasureService } from './modules/erasure/erasure.service.js';
 import { createRetentionService } from './modules/retention/retention.service.js';
 import { governanceRoutes } from './modules/erasure/governance.routes.js';
+import { createIncidentsService } from './modules/incidents/incidents.service.js';
+import { incidentsRoutes } from './modules/incidents/incidents.routes.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
@@ -67,6 +69,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     const getSeedDir = () => app.locals.seedAppDir ?? config.seedAppDir ?? null;
     const lineage = createLineageService({ pool, audit, getSeedDir });
     const erasure = createErasureService({ pool, audit, signer, lineage });
+    const incidents = createIncidentsService({ pool, audit, lineage, logger });
     const retention = createRetentionService({ pool, audit, erasure, lineage, allowSimulatedTime: config.env !== 'production' });
 
     app.use(API_PREFIX, loadSession(authService), requireCsrf());
@@ -77,7 +80,8 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
     app.use(API_PREFIX, consentRoutes({ pool, consentService, auditService: audit, tenantsService, serviceTokens }));
     app.use(API_PREFIX, governanceRoutes({ tenantsService, lineage, erasure, retention }));
-    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService, lineage, erasure, retention };
+    app.use(API_PREFIX, incidentsRoutes({ tenantsService, incidents }));
+    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService, lineage, erasure, retention, incidents };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware
 

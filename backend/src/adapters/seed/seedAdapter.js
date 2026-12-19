@@ -309,7 +309,22 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
     }));
   }
 
+  // Maps record ids from a seed table to the subjects they belong to (read-only). Unknown ids are returned separately.
+  const OWNER_SQL = { users: 'SELECT id AS rid, id AS owner FROM users', orders: 'SELECT id AS rid, user_id AS owner FROM orders', tickets: 'SELECT id AS rid, user_id AS owner FROM tickets' };
+  function ownersOf(table, ids) {
+    const q = OWNER_SQL[table];
+    if (!q) throw new Error(`no owner mapping for table ${table}`);
+    const map = new Map(withDb(true, (d) => d.prepare(q).all()).map((r) => [String(r.rid), r.owner]));
+    const owners = new Map(); const unknown = [];
+    for (const id of ids) {
+      const o = map.get(String(id));
+      if (!o) { unknown.push(id); continue; }
+      owners.set(o, (owners.get(o) ?? 0) + 1);
+    }
+    return { owners, unknown };
+  }
+
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, discover, eraseAsset, businessSnapshot, integrity, assetExists, keys: Object.keys(finders) };
+  return { resolveIdentity, discover, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
 }

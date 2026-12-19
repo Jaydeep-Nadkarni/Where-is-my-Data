@@ -51,6 +51,16 @@ Runtime role: application connections run as `wimd_app` (startup option `-c role
 | retention_schedules | due date, notice days, status; one active per subject | RLS |
 | notifications | advance and completion notices, `simulated` only | RLS; wimd_app SELECT/INSERT only |
 
+### Implemented (migration 0004, Phase 4)
+
+| Table | Purpose | Protection |
+|---|---|---|
+| incidents | rule, status, severity, confidence, reason, actor (unverified), resource, fields, counts, `affected_status`; one open incident per rule+actor+resource | RLS |
+| incident_evidence | triggering ingested events with a summary | RLS; append-only |
+| incident_affected_subjects | subject ref, fields, basis | RLS |
+| incident_history | every status change, by whom, with note | RLS; append-only |
+| `wimd_tenants_with_pending_events()` | SECURITY DEFINER; returns tenant ids only, for the worker | EXECUTE granted to wimd_app |
+
 ### Planned (later phases)
 
 Conventions: UUID v7 primary keys (`gen_random_uuid()` fallback), `tenant_id` on every tenant-owned table, `created_at timestamptz`, migrations via plain SQL files run by a small migration runner (no auto-sync). RLS on tenant tables keyed by `current_setting('app.tenant_id')`.

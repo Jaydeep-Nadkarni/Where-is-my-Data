@@ -46,6 +46,15 @@ Known gaps: the backend logs in as the schema owner and then switches role, so a
 
 Known gaps (Phase 3): identity verification is recorded, not performed (`email_otp_simulated` is flagged as simulated). The registered backup is the only backup covered. The seed has no authentication of its own, so the hook protects marketing send but not the read and export endpoints; those are observed through telemetry and will feed breach detection in Phase 4.
 
+## Implemented controls (Phase 4, tested)
+
+- Detection is deterministic and runs server-side on the event outbox; events are processed once (SKIP LOCKED) and only inside their tenant's RLS context.
+- Incidents start as DETECTED (suspicion). Confirmation, false-positive, containment and resolution need an admin and a note; every change is in an append-only history and the audit chain.
+- Actor ids from the seed are recorded as unverified everywhere, including drafts.
+- Drafts are never sent, and no person notice is drafted before confirmation.
+
+Known gaps (Phase 4): thresholds are global constants, not per tenant; only two rules exist; no Socket.IO push yet.
+
 ## Honest limits
 
 - HTTPS payloads are not visible to the extension or desktop agent; only metadata.
