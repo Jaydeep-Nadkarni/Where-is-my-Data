@@ -10,8 +10,8 @@
     "dev": "node --watch src/server.js",
     "migrate": "node src/db/migrate-cli.js up",
     "migrate:status": "node src/db/migrate-cli.js status",
-    "test": "node --test --test-concurrency=1 tests/unit/",
-    "test:integration": "node --test --test-concurrency=1 tests/integration/"
+    "test": "node --test --test-concurrency=1 \"tests/unit/**/*.test.js\"",
+    "test:integration": "node --test --test-concurrency=1 \"tests/integration/**/*.test.js\""
   },
   "dependencies": {
     "@wimd/schemas": "0.1.0",

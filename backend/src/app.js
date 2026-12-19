@@ -11,7 +11,7 @@ import { createHealthService } from './modules/health/health.service.js';
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
 
-export function createApp({ config, pool, redis, logger }) {
+export function createApp({ config, pool, redis, logger, mountExtraRoutes }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false); // set explicitly when deployed behind Nginx
@@ -36,6 +36,7 @@ export function createApp({ config, pool, redis, logger }) {
 
   app.use(API_PREFIX, healthRoutes(createHealthService({ pool, redis })));
   // Domain modules (auth, tenants, consent, …) are mounted here from Phase 2 onwards.
+  if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware
 
   app.use(notFoundHandler());
   app.use(errorHandler(logger));
