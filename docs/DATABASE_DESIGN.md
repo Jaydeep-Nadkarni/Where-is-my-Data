@@ -13,7 +13,25 @@ Counts: users 500, orders 1,037, tickets 191, marketing_list 361. FK enforcement
 
 Policy: Where is my Data? does not alter the seed schema. Any Where is my Data? bookkeeping lives in PostgreSQL. (If a local table is ever needed in `shop.db`, it will be additive and approved first.)
 
-## Part B — PostgreSQL governance DB [PROPOSED]
+## Part B — PostgreSQL governance DB
+
+### Implemented (migrations 0001–0002)
+
+| Table | Purpose | Protection |
+|---|---|---|
+| schema_migrations | applied migrations and checksums | owner; wimd_app SELECT only |
+| users | global identities; scrypt password hash | no RLS (needed for login) |
+| sessions | SHA-256 of session token, CSRF token, idle/absolute expiry | no RLS |
+| tenants, tenant_members | workspaces (`personal`/`enterprise`) and roles | checked in the service layer; one personal tenant per user (unique index) |
+| service_tokens | SHA-256 of integration tokens, bound source, revocation | RLS by tenant (lookup runs in system context) |
+| audit_chain_heads | per-chain `seq` + head hash; its row lock serialises appends | RLS |
+| audit_events | hash-chained log; `chain` = `system` or `tenant:<uuid>` | RLS; trigger blocks UPDATE/DELETE/TRUNCATE; wimd_app has SELECT/INSERT only |
+| audit_checkpoints | Ed25519-signed chain heads | RLS; append-only trigger |
+| ingested_events | event outbox, idempotent by `event_id` | RLS by tenant |
+
+Runtime role: application connections run as `wimd_app` (startup option `-c role=wimd_app`), a non-owner role, so RLS and the narrowed grants apply. Context is transaction-local: `app.tenant_id` for tenant scope, `app.system = on` for the system chain and token lookup.
+
+### Planned (later phases)
 
 Conventions: UUID v7 primary keys (`gen_random_uuid()` fallback), `tenant_id` on every tenant-owned table, `created_at timestamptz`, migrations via plain SQL files run by a small migration runner (no auto-sync). RLS on tenant tables keyed by `current_setting('app.tenant_id')`.
 

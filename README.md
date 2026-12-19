@@ -1,11 +1,11 @@
 # Where is my Data? — Privacy Intelligence & Governance Platform
 
-CodeBharat 2026, PS 6. Status: Phase 1 (foundation) complete. See `docs/IMPLEMENTATION_STATUS.md`.
+CodeBharat 2026, PS 6. Status: Phase 2 (core backend: auth, tenants, roles, audit chain, event ingest) complete. See `docs/IMPLEMENTATION_STATUS.md`.
 
 ## Layout
 
 - `seed_app/` — supplied competition seed app (unchanged). Run: `cd seed_app && python app.py` → http://localhost:8000. **Do not run `seed.py`; it deletes and rebuilds the data.**
-- `backend/` — Node/Express API (health checks and migration runner so far).
+- `backend/` — Node/Express API: auth, tenants/roles, tamper-evident audit log, event ingest. Endpoints in `docs/API_SPECIFICATION.md`.
 - `packages/schemas/` — shared validation schemas.
 - `docs/` — requirements, architecture, database, API, security, AI/ML, roadmap, status, decisions.
 
@@ -18,6 +18,7 @@ Copy-Item .env.example .env   # then replace every change_me with a real local p
 npm install
 npm run infra:up              # PostgreSQL + Redis on 127.0.0.1
 npm run migrate
+npm run keys:generate -w backend   # once: Ed25519 key for audit checkpoints (git-ignored)
 npm test                      # unit tests
 npm run test:integration      # needs the containers running
 npm run dev:backend           # http://127.0.0.1:4000/api/v1/health/ready

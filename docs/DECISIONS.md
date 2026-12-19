@@ -15,3 +15,10 @@
 | D11 | 2026-12-20 | Tests use built-in `node:test` + `fetch`; no test framework dependency | Decided | Avoids unnecessary dependencies; Node 22 provides both |
 | D12 | 2026-12-20 | Migrations are forward-only plain SQL with checksums and an advisory lock | Decided | Reviewable, no auto-sync; edited migrations are refused |
 | D13 | 2026-12-20 | Compose binds Postgres and Redis to 127.0.0.1 and requires passwords from `.env` | Decided | No default credentials, nothing exposed on the LAN |
+| D14 | 2026-12-20 | Passwords hashed with Node's built-in scrypt (N=2^17) instead of argon2 | Decided | No native dependency on Windows; OWASP-acceptable parameters; stored per hash so they can be raised |
+| D15 | 2026-12-20 | Opaque server-side sessions in PostgreSQL (hashed tokens), not JWTs | Decided | Immediate revocation on logout and account disable |
+| D16 | 2026-12-20 | App queries run as non-owner role `wimd_app` with RLS on tenant-owned tables | Decided | Database enforces tenant isolation and append-only audit even if a query forgets a filter |
+| D17 | 2026-12-20 | Audit rows store identifiers only (no names, emails, IPs) | Decided | The append-only log never conflicts with erasure |
+| D18 | 2026-12-20 | One hash chain per tenant plus a system chain; Ed25519 checkpoints on request | Decided | Per-tenant verification; checkpoints make tail deletion detectable |
+| D19 | 2026-12-20 | Ingested events go to a Postgres outbox; BullMQ workers added in Phase 4 | Decided | No queue without a consumer yet; outbox keeps events durable and idempotent |
+| D20 | 2026-12-20 | Integration test Redis uses logical DB 15 | Decided | Keeps test rate-limit counters out of the development DB |

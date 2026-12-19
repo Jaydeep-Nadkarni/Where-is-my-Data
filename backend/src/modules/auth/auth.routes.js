@@ -15,13 +15,20 @@ const RegisterBody = z.object({
 
 const LoginBody = z.object({ email: Email, password: z.string().min(1).max(128) }).strict();
 
-export function authRoutes({ authService, tenantsService, rateLimiter, cookieSecure }) {
+export const DEFAULT_RATE_LIMITS = Object.freeze({
+  registerPerIp: { limit: 10, windowMs: 60 * 60 * 1000 },
+  loginPerIp: { limit: 30, windowMs: 15 * 60 * 1000 },
+  loginPerEmail: { limit: 10, windowMs: 15 * 60 * 1000 },
+});
+
+export function authRoutes({ authService, tenantsService, rateLimiter, cookieSecure, rateLimits = {} }) {
   const r = Router();
+  const rl = { ...DEFAULT_RATE_LIMITS, ...rateLimits };
   const ip = (req) => req.ip;
   const bodyEmail = (req) => (typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : undefined);
 
   r.post('/auth/register',
-    rateLimiter.middleware([{ name: 'register_ip', key: ip, limit: 10, windowMs: 60 * 60 * 1000 }]),
+    rateLimiter.middleware([{ name: 'register_ip', key: ip, ...rl.registerPerIp }]),
     validate({ body: RegisterBody }),
     async (req, res) => {
       const { email, password, display_name } = req.valid.body;
@@ -31,8 +38,8 @@ export function authRoutes({ authService, tenantsService, rateLimiter, cookieSec
 
   r.post('/auth/login',
     rateLimiter.middleware([
-      { name: 'login_ip', key: ip, limit: 30, windowMs: 15 * 60 * 1000 },
-      { name: 'login_email', key: bodyEmail, limit: 10, windowMs: 15 * 60 * 1000 },
+      { name: 'login_ip', key: ip, ...rl.loginPerIp },
+      { name: 'login_email', key: bodyEmail, ...rl.loginPerEmail },
     ]),
     validate({ body: LoginBody }),
     async (req, res) => {
