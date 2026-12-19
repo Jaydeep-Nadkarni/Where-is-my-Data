@@ -50,14 +50,15 @@ export function createSeedAdapter({ rootDir }) {
       const row = d.prepare('SELECT * FROM users WHERE id = ?').get(id.subject_ref);
       return { strong: row && USER_PII.some((c) => row[c] !== null) ? [{ table: 'users', id: row.id, matched_by: 'subject_id' }] : [], weak: [] };
     }),
+    // Structured records of other accounts that share the subject's phone are uncertain (family members share
+    // numbers) and are reported, never changed.
     'sqlite.orders': (id) => withDb(true, (d) => {
-      const strong = [];
+      const strong = []; const weak = [];
       for (const o of d.prepare('SELECT id, user_id, ship_address, ship_phone FROM orders').all()) {
-        const own = o.user_id === id.subject_ref && (o.ship_address !== null || o.ship_phone !== null);
-        const phone = id.phone_e164 && normalisePhone(o.ship_phone) === id.phone_e164;
-        if (own || phone) strong.push({ table: 'orders', id: o.id, matched_by: own ? 'subject_id' : 'phone', own_record: o.user_id === id.subject_ref });
+        if (o.user_id === id.subject_ref) { if (o.ship_address !== null || o.ship_phone !== null) strong.push({ table: 'orders', id: o.id, matched_by: 'subject_id' }); }
+        else if (id.phone_e164 && normalisePhone(o.ship_phone) === id.phone_e164) weak.push({ table: 'orders', id: o.id, matched_by: 'phone_on_other_account' });
       }
-      return { strong, weak: [] };
+      return { strong, weak };
     }),
     'sqlite.tickets': (id) => withDb(true, (d) => {
       const strong = [];
@@ -86,24 +87,23 @@ export function createSeedAdapter({ rootDir }) {
     }, (line) => id.name && line.toLowerCase().includes(id.name.toLowerCase())),
     'log.access': (id) => scanLines('logs/access.log', (line) => (refPattern(`/api/users/${id.subject_ref}`).test(line) ? 'subject_id' : null)),
     'json.analytics': (id) => {
-      const strong = [];
+      const strong = []; const weak = [];
       for (const f of analyticsFiles()) {
         readJson(f).forEach((e, i) => {
           if (e.user === id.subject_ref) strong.push({ file: f, index: i, matched_by: 'subject_id' });
-          else if (id.phone_e164 && normalisePhone(e.phone_hash_hint) === id.phone_e164) strong.push({ file: f, index: i, matched_by: 'phone' });
+          else if (id.phone_e164 && normalisePhone(e.phone_hash_hint) === id.phone_e164) weak.push({ file: f, index: i, matched_by: 'phone_on_other_account' });
         });
       }
-      return { strong, weak: [] };
+      return { strong, weak };
     },
     'export.orders': (id) => {
       const f = 'data/exports/orders_export_2026-11.json';
-      const strong = [];
+      const strong = []; const weak = [];
       readJson(f).forEach((r, i) => {
-        const own = r.user_id === id.subject_ref && (r.ship_address !== null || r.ship_phone !== null);
-        const phone = id.phone_e164 && normalisePhone(r.ship_phone) === id.phone_e164;
-        if (own || phone) strong.push({ file: f, index: i, order_id: r.order_id, matched_by: own ? 'subject_id' : 'phone' });
+        if (r.user_id === id.subject_ref) { if (r.ship_address !== null || r.ship_phone !== null) strong.push({ file: f, index: i, order_id: r.order_id, matched_by: 'subject_id' }); }
+        else if (id.phone_e164 && normalisePhone(r.ship_phone) === id.phone_e164) weak.push({ file: f, index: i, order_id: r.order_id, matched_by: 'phone_on_other_account' });
       });
-      return { strong, weak: [] };
+      return { strong, weak };
     },
     'cache.session': (id) => {
       const f = 'data/cache/session_cache.json';
@@ -198,10 +198,7 @@ export function createSeedAdapter({ rootDir }) {
       const sel = d.prepare(`SELECT * FROM orders WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY id`);
       const before = sel.all(...ids);
       let n = 0;
-      for (const o of before) {
-        if (o.user_id === id.subject_ref) n += Number(d.prepare('UPDATE orders SET ship_address = NULL, ship_phone = NULL WHERE id = ?').run(o.id).changes);
-        else n += Number(d.prepare('UPDATE orders SET ship_phone = NULL WHERE id = ?').run(o.id).changes); // another customer's order listing this subject's phone
-      }
+      for (const o of before) n += Number(d.prepare('UPDATE orders SET ship_address = NULL, ship_phone = NULL WHERE id = ? AND user_id = ?').run(o.id, id.subject_ref).changes);
       return { processed: n, before_hash: rowsHash(before), after_hash: rowsHash(sel.all(...ids)), outcome: 'anonymised' };
     }),
     'sqlite.tickets': (id, ctx) => sqliteAsset((d) => {
@@ -251,10 +248,9 @@ export function createSeedAdapter({ rootDir }) {
         const r = rewriteFile(f, (text) => {
           let changed = 0;
           const events = JSON.parse(text).map((e) => {
-            const match = e.user === id.subject_ref || (id.phone_e164 && normalisePhone(e.phone_hash_hint) === id.phone_e164);
-            if (!match) return e;
+            if (e.user !== id.subject_ref) return e;
             changed += 1;
-            const out = { ...e, user: e.user === id.subject_ref ? ctx.pseudonym : e.user };
+            const out = { ...e, user: ctx.pseudonym };
             if ('phone_hash_hint' in e) out.phone_hash_hint = null;
             if ('city' in e) out.city = null;
             return out;
@@ -268,11 +264,9 @@ export function createSeedAdapter({ rootDir }) {
     'export.orders': (id) => ({ outcome: 'anonymised', ...rewriteFile('data/exports/orders_export_2026-11.json', (text) => {
       let changed = 0;
       const rows = JSON.parse(text).map((r) => {
-        const own = r.user_id === id.subject_ref && (r.ship_address !== null || r.ship_phone !== null);
-        const phone = id.phone_e164 && normalisePhone(r.ship_phone) === id.phone_e164;
-        if (!own && !phone) return r;
+        if (r.user_id !== id.subject_ref || (r.ship_address === null && r.ship_phone === null)) return r;
         changed += 1;
-        return own ? { ...r, ship_address: null, ship_phone: null } : { ...r, ship_phone: null };
+        return { ...r, ship_address: null, ship_phone: null };
       });
       return { content: jsonOut(rows), changed };
     }) }),

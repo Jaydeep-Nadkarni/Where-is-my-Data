@@ -59,6 +59,8 @@ export function verifyRows(chain, rows) {
 }
 
 // ───── Ed25519 checkpoint signing ─────
+// Document domains live in their own namespace, so they can never equal the checkpoint domain.
+const docDomain = (d) => { if (!/^wimd-doc-[a-z][a-z-]{1,40}-v\d+$/.test(d)) throw new Error('invalid document signing domain'); return d; };
 export function loadSigner(privateKeyPem) {
   const privateKey = createPrivateKey(privateKeyPem);
   if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('audit signing key must be Ed25519');
@@ -69,6 +71,10 @@ export function loadSigner(privateKeyPem) {
     publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }),
     sign: (payload) => sign(null, Buffer.from(CHECKPOINT_DOMAIN + canonicalJson(payload)), privateKey).toString('base64'),
     verify: (payload, signature) => verify(null, Buffer.from(CHECKPOINT_DOMAIN + canonicalJson(payload)), publicKey, Buffer.from(signature, 'base64')),
+    // Other signed documents (e.g. erasure certificates) use their own domain prefix, so a signature made for
+    // one kind of document can never be presented as another.
+    signDocument: (domain, payload) => sign(null, Buffer.from(`${docDomain(domain)}\n${canonicalJson(payload)}`), privateKey).toString('base64'),
+    verifyDocument: (domain, payload, signature) => verify(null, Buffer.from(`${docDomain(domain)}\n${canonicalJson(payload)}`), publicKey, Buffer.from(signature, 'base64')),
   };
 }
 
