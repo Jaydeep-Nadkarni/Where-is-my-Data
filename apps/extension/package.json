@@ -1,0 +1,11 @@
+{
+  "name": "@wimd/extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Where is my Data? browser extension (Chrome Manifest V3). Load the src/ folder unpacked.",
+  "type": "module",
+  "scripts": {
+    "sync-shared": "node scripts/sync-shared.js",
+    "test": "node scripts/sync-shared.js --check && node --test \"test/**/*.test.js\""
+  }
+}

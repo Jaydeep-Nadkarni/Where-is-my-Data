@@ -1,6 +1,6 @@
 # Where is my Data? — Implementation Status
 
-Last updated: 2026-12-20 (end of Phase 5)
+Last updated: 2026-12-20 (end of Phase 8)
 
 ## Completed and tested
 
@@ -24,6 +24,9 @@ Last updated: 2026-12-20 (end of Phase 5)
 | Discovery across SQLite, logs, analytics JSON, export, cache, backup; strong vs uncertain matches | `backend/src/adapters/seed/seedAdapter.js` | integration (user_402: 25 locations) |
 | Erasure: request → identity → plan (legal hold, dependencies) → execute → verify → signed certificate; retry-safe, locked, partial failures recorded | `backend/src/modules/erasure/` | integration (`erasure.test.js`) |
 | Dashboard (`apps/dashboard`): login/register, workspace switcher, Overview (live DB counts, events chart), Consent, Data Lineage (React Flow + discovery), Erasure (full workflow + certificate verify), Incidents (review, evidence, drafts), Settings (integration, service tokens, members, audit integrity). Simulated / suspected / unverified labels throughout | `apps/dashboard/` | built; clicked through against the live backend and a scratch seed copy: consent block, 3 incidents, discovery of 25 locations, erasure of user_402 to a valid certificate |
+| Browser extension (`apps/extension/src`, MV3): hostname-only observation, first/third party, curated tracker registry, pause/resume, popup, options/linking, policy-link finder; Devices, Websites and Personal Privacy pages; HIBP email check (needs key) and k-anonymity password check | `apps/extension/`, `backend/src/modules/{devices,websites,breach}` | integration 72/72 (11 new), extension 5/5, shared 4/4; loaded in real headless Chrome 159: linked, observed a local fake site, paused, synced, nothing beyond hostnames stored; password check run against the real Pwned Passwords API. Email check tested only against a fake HIBP (no key) |
+| Desktop app (`apps/desktop`, Electron) with unprivileged Windows agent: program-to-connection mapping, reverse DNS, pause, linking, revocation; Security Monitoring page; migration 0006 | `apps/desktop/`, `backend/src/modules/network` | integration 75/75, desktop 6/6; real run on the dev PC: linked through the UI, 35 live connections from 8 programs, synced, revoked from the backend and the app stopped |
+| ML engine (`ml-engine`, FastAPI): SSRF-safe policy fetcher, rules-v1 clause extraction with evidence, Isolation Forest anomaly ranking; backend policy reports with observed-vs-declared comparison; Privacy Policies and AI Intelligence pages; migration 0007 | `ml-engine/`, `backend/src/modules/ai` | engine 7/7, integration 80/80 (anomaly against the real engine); eval set 40 sentences P=1.0 R=0.76; real run analysed mozilla.org's live privacy notice; demo workspace had too little activity (3 actor-days) to rank, shown as such |
 | Breach detection: outbox worker, bulk-export and read-burst rules, incidents with evidence, exact affected subjects, human-only lifecycle, drafts | `backend/src/modules/incidents/`, migration 0004 | integration (`incidents.test.js`) on the real seed app |
 | Retention: schedules, simulated advance notice, expiry through the erasure workflow, legal hold | `backend/src/modules/retention/` | integration |
 
@@ -56,10 +59,11 @@ Last updated: 2026-12-20 (end of Phase 5)
 - Local `.env` uses `POSTGRES_PORT=5433` because 5432 is taken by another project on the dev machine.
 - The dev database contains one demo account (`demo.owner@example.test`) and a demo enterprise tenant from the live run.
 
-## Next tasks (Phase 6: browser extension)
+## Next tasks (Phase 9: integration and validation)
 
-1. MV3 extension: webRequest observation (metadata only), first/third-party classification, tracker registry.
-2. Device enrolment and revocation; ingest to the backend; Personal Privacy and Websites pages.
-3. Socket.IO live updates for the dashboard.
+1. End-to-end and security test pass across all apps; performance checks.
+2. Socket.IO live updates.
+3. Demo script and data for the competition.
+4. Optional: LLM clause extraction with structured output, if an API key is provided.
 
-Dashboard gaps: no automated UI tests yet; no live push; bundle is one 950 kB chunk (code splitting later).
+AI limits: rules miss paraphrased clauses (recall 0.76 on our own set); PDFs not supported; anomaly ranking needs at least 8 actor-days.

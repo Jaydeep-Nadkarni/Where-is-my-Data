@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Where is my Data?</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap">
+  <div class="row"><div><h1>Where is my Data? · Desktop</h1><div class="muted small" id="state">-</div></div>
+    <div><button id="pause"></button> <button id="sync">Sync now</button></div></div>
+  <form id="link" hidden>
+    <h2>Link to dashboard</h2>
+    <label for="url">Backend address</label><input id="url" required value="http://127.0.0.1:4000">
+    <label for="code">One-time link code (Dashboard → Devices → Link a device, type "desktop")</label><input id="code" required autocomplete="off">
+    <label for="name">Name for this computer</label><input id="name" required maxlength="100" value="Windows PC">
+    <p><button class="primary" type="submit">Link</button> <span id="link-result" class="muted"></span></p>
+  </form>
+  <div class="stats"><div class="stat"><b id="n-conn">0</b><span class="muted small">live connections</span></div>
+    <div class="stat"><b id="n-proc">0</b><span class="muted small">programs</span></div>
+    <div class="stat"><b id="n-track">0</b><span class="muted small">known trackers</span></div></div>
+  <h2>Programs connected right now</h2>
+  <table id="table" style="width:100%;border-collapse:collapse"><tbody id="rows"><tr><td class="muted">Waiting for the first snapshot…</td></tr></tbody></table>
+  <div class="note">Source: Windows TCP connection table, sampled every 5 seconds without admin rights. Shows which program connected to which address. Hostnames come from reverse DNS and may differ from the name the program used. Traffic volume and encrypted (HTTPS) content are not visible. Very short connections can be missed.</div>
+  <p class="small"><button id="unlink" hidden>Unlink this computer</button></p>
+</div><script type="module" src="renderer.js"></script></body></html>

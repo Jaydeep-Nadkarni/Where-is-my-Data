@@ -13,6 +13,12 @@ import Erasure from './pages/Erasure.jsx';
 import Incidents from './pages/Incidents.jsx';
 import SettingsPage from './pages/Settings.jsx';
 import NotBuilt from './pages/NotBuilt.jsx';
+import Personal from './pages/Personal.jsx';
+import Websites from './pages/Websites.jsx';
+import Devices from './pages/Devices.jsx';
+import Security from './pages/Security.jsx';
+import Policies from './pages/Policies.jsx';
+import AiIntelligence from './pages/AiIntelligence.jsx';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -20,16 +26,16 @@ export const useSession = () => useContext(Session);
 // Each entry names the phase that delivers it, so unbuilt areas are shown honestly rather than with mock data.
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/personal', label: 'Personal Privacy', icon: User, phase: 'Phase 6 (browser extension)' },
-  { to: '/websites', label: 'Websites and Trackers', icon: Globe, phase: 'Phase 6 (browser extension)' },
-  { to: '/policies', label: 'Privacy Policies', icon: FileText, phase: 'Phase 8 (policy intelligence)' },
+  { to: '/personal', label: 'Personal Privacy', icon: User },
+  { to: '/websites', label: 'Websites and Trackers', icon: Globe },
+  { to: '/policies', label: 'Privacy Policies', icon: FileText },
   { to: '/consent', label: 'Consent Management', icon: ShieldCheck, enterprise: true },
   { to: '/lineage', label: 'Data Lineage', icon: Network, enterprise: true },
   { to: '/erasure', label: 'Erasure Management', icon: Eraser, enterprise: true },
-  { to: '/security', label: 'Security Monitoring', icon: Activity, phase: 'Phase 7 (desktop agent) and Phase 8 (anomaly models)' },
+  { to: '/security', label: 'Security Monitoring', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: Siren, enterprise: true },
-  { to: '/ai', label: 'AI Intelligence', icon: Brain, phase: 'Phase 8 (ML engine)' },
-  { to: '/devices', label: 'Devices', icon: Monitor, phase: 'Phase 6–7 (device enrolment)' },
+  { to: '/ai', label: 'AI Intelligence', icon: Brain },
+  { to: '/devices', label: 'Devices', icon: Monitor },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -79,6 +85,12 @@ export default function App() {
               <Route key={n.to} path={`${n.to}/*`} element={tenant.mode === 'enterprise' ? { '/consent': <Consent />, '/lineage': <Lineage />, '/erasure': <Erasure />, '/incidents': <Incidents /> }[n.to] : <NotBuilt title={n.label} reason="This area is for enterprise workspaces. Switch workspace in the sidebar." />} />
             ))}
             {NAV.filter((n) => n.phase).map((n) => <Route key={n.to} path={n.to} element={<NotBuilt title={n.label} reason={`Not built yet: arrives in ${n.phase}. No sample data is shown here on purpose.`} />} />)}
+            <Route path="/personal" element={<Personal />} />
+            <Route path="/websites/*" element={<Websites />} />
+            <Route path="/devices" element={<Devices />} />
+            <Route path="/security" element={<Security />} />
+            <Route path="/policies/*" element={<Policies />} />
+            <Route path="/ai" element={<AiIntelligence />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

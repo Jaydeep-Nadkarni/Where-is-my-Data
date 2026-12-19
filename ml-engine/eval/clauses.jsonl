@@ -1,0 +1,40 @@
+{"text": "We collect your name, email address and phone number when you create an account.", "labels": ["data_collection"]}
+{"text": "Information you provide to us includes your delivery address and payment details.", "labels": ["data_collection"]}
+{"text": "We automatically collect your IP address and device identifiers when you visit our site.", "labels": ["data_collection"]}
+{"text": "We use your personal data to process orders and deliver products to you.", "labels": ["purposes"]}
+{"text": "We use this information to improve our services and personalise your experience.", "labels": ["purposes"]}
+{"text": "Your information is processed for the purposes of fraud prevention and customer support.", "labels": ["purposes"]}
+{"text": "We share your information with logistics partners who deliver your orders.", "labels": ["third_party_sharing"]}
+{"text": "We do not sell your personal information to anyone.", "labels": ["third_party_sharing"]}
+{"text": "Third-party service providers process data on our behalf under contract.", "labels": ["third_party_sharing"]}
+{"text": "We may disclose personal data to law enforcement when required by law.", "labels": ["third_party_sharing"]}
+{"text": "We retain order records for 8 years to meet tax obligations.", "labels": ["retention"]}
+{"text": "Account data is kept for as long as your account is active.", "labels": ["retention"]}
+{"text": "We keep your information until you ask us to stop.", "labels": ["retention"]}
+{"text": "Marketing preferences are stored for 24 months after your last interaction.", "labels": ["retention"]}
+{"text": "You can ask us to delete your account and associated data at any time.", "labels": ["deletion", "consent_withdrawal"]}
+{"text": "Requests for erasure are completed within 30 days.", "labels": ["deletion", "retention"]}
+{"text": "When data is no longer needed it is securely destroyed.", "labels": ["deletion"]}
+{"text": "You may withdraw your consent to marketing emails by clicking unsubscribe.", "labels": ["consent_withdrawal"]}
+{"text": "You can opt out of personalised advertising in your settings.", "labels": ["consent_withdrawal"]}
+{"text": "Where processing is based on consent, you may revoke it whenever you like.", "labels": ["consent_withdrawal"]}
+{"text": "We use cookies to keep you signed in and remember your cart.", "labels": ["cookies_tracking"]}
+{"text": "Our pages contain pixels from advertising partners that measure campaign performance.", "labels": ["cookies_tracking", "third_party_sharing"]}
+{"text": "We use Google Analytics to understand how visitors use the site.", "labels": ["cookies_tracking", "third_party_sharing"]}
+{"text": "Mobile apps include SDKs that report crash data.", "labels": ["cookies_tracking"]}
+{"text": "Your data may be transferred to servers outside India.", "labels": ["international_transfers"]}
+{"text": "International transfers are protected by standard contractual clauses.", "labels": ["international_transfers"]}
+{"text": "Some of our providers store information in other countries.", "labels": ["international_transfers"]}
+{"text": "All data is encrypted in transit and at rest.", "labels": ["security"]}
+{"text": "We apply strict access controls so only authorised staff can view customer records.", "labels": ["security"]}
+{"text": "We use appropriate technical and organisational safeguards to protect your information.", "labels": ["security"]}
+{"text": "No method of transmission over the internet is completely secure.", "labels": ["security"]}
+{"text": "This policy was last updated on 1 March 2026.", "labels": []}
+{"text": "Please read these terms carefully before using the service.", "labels": []}
+{"text": "Our headquarters are located in Bengaluru, Karnataka.", "labels": []}
+{"text": "If you have questions, contact our grievance officer by post.", "labels": []}
+{"text": "We may update this document from time to time and will post changes here.", "labels": []}
+{"text": "Children under 18 may not create an account.", "labels": []}
+{"text": "Prices shown on the website include applicable taxes.", "labels": []}
+{"text": "We collect location data to show nearby stores, and share it with our mapping provider.", "labels": ["data_collection", "third_party_sharing", "purposes"]}
+{"text": "Analytics cookies are kept for 13 months and then deleted.", "labels": ["cookies_tracking", "retention", "deletion"]}

@@ -21,6 +21,9 @@ export const PERMISSIONS = Object.freeze({
   'incidents.read': 'analyst',
   'incidents.triage': 'analyst',   // DETECTED → TRIAGE → INVESTIGATING
   'incidents.decide': 'admin',     // CONFIRMED / FALSE_POSITIVE / CONTAINMENT / RESOLVED
+  'devices.read': 'analyst',
+  'devices.manage': 'admin',
+  'websites.read': 'analyst',
 });
 
 export function can(role, permission) {

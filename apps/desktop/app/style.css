@@ -1,0 +1,20 @@
+:root { color-scheme: dark; --bg:#0b0b0d; --panel:#141417; --line:#26262b; --muted:#8b8b95; --text:#e4e4e7; --accent:#60a5fa; --warn:#fbbf24; --bad:#f87171; --ok:#34d399; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+.wrap { padding: 14px; }
+h1 { font-size: 14px; margin: 0 0 2px; } h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
+.muted { color: var(--muted); } .small { font-size: 11px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.stat b { display: block; font-size: 18px; }
+ul { list-style: none; margin: 0; padding: 0; } li { border-top: 1px solid var(--line); padding: 6px 0; }
+.badge { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 11px; color: var(--muted); }
+.badge.tracker { color: var(--warn); border-color: #5b4a12; } .badge.third { color: var(--accent); border-color: #1e3a5f; } .badge.bad { color: var(--bad); border-color: #5f1e1e; } .badge.ok { color: var(--ok); border-color: #14532d; }
+button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+button:hover { border-color: #3f3f46; } button.primary { background: #1d4ed8; border-color: #1d4ed8; }
+input { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; }
+label { display: block; margin: 10px 0 4px; color: var(--muted); }
+a { color: var(--accent); }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+[hidden] { display: none !important; }

@@ -84,6 +84,29 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 
 | GET | `/tenants/{id}/overview` | viewer+ | live counts for the dashboard (integration, assets, subjects, consent, erasure, retention, incidents, events by day) |
 
+| GET | `/tenants/{id}/devices` | analyst+ | linked devices |
+| POST | `/tenants/{id}/devices/enrolment-codes` | admin+ | `{kind}` → one-time code (10 min) |
+| DELETE | `/tenants/{id}/devices/{deviceId}` | admin+ | revoke |
+| POST | `/devices/enrol` | none (code) | `{code,name,kind}` → device token; rate-limited |
+| GET | `/device/me` | device token | |
+| POST | `/device/connections` | device token (extension) | `{connections:[{day,page_host,request_host,request_type,count,first_seen,last_seen}]}` max 500; server classifies |
+| GET | `/tenants/{id}/websites?days=` | analyst+ | site summary, tracker categories (evidence level 1) |
+| GET | `/tenants/{id}/websites/{site}` | analyst+ | destinations for one site |
+| GET | `/tenants/{id}/breach-check` | viewer+ | which checks are enabled |
+| POST | `/tenants/{id}/breach-check/email` | viewer+ | `{consent:true}`; own account email only; HIBP |
+| GET | `/tenants/{id}/breach-check/password-range/{prefix}` | viewer+ | 5 hex chars → Pwned Passwords range (text) |
+
+| POST | `/device/network` | device token (desktop) | `{connections:[{day,process,remote_ip,remote_port,protocol:'tcp',remote_host,scope,connections,first_seen,last_seen}]}` max 500 |
+| GET | `/tenants/{id}/network?days=` | analyst+ | programs and destinations from desktop agents (evidence level 1) |
+
+| GET | `/tenants/{id}/ai/status` | viewer+ | engine configured, methods |
+| GET/POST | `/tenants/{id}/policies` | analyst+ | list / `{url, site?}` analyse via ML engine, compare with observed trackers |
+| GET | `/tenants/{id}/policies/{reportId}` | analyst+ | full report with excerpts |
+| GET | `/tenants/{id}/anomaly` | analyst+ | latest anomaly run |
+| POST | `/tenants/{id}/anomaly/run` | analyst+ | `{days}` rank actor-days with Isolation Forest |
+
+ML engine (internal, 127.0.0.1:8100, bearer ML_ENGINE_TOKEN): `GET /health`, `POST /policy/analyse {url}`, `POST /anomaly/score {rows, contamination}`.
+
 ### Planned (not implemented)
 
 - Personal telemetry and policy analysis endpoints.

@@ -744,6 +744,10 @@ Update documentation whenever an architectural or implementation decision change
 
 Never document a feature as complete unless it has been implemented and tested.
 
+### STATUS.md (owner's standing rule)
+
+Keep `STATUS.md` at the repository root as the short, current summary of the project. Update it in the same commit as every change: what works, last test results, open questions, known limits, and one change-log line. `docs/IMPLEMENTATION_STATUS.md` keeps the detailed evidence.
+
 ---
 
 ## 17. Rules for Claude Code

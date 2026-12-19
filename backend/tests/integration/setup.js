@@ -29,7 +29,7 @@ export async function resetDatabase() {
   await admin.end();
 }
 
-export async function bootstrap({ redisUrl = REDIS_URL } = {}) {
+export async function bootstrap({ redisUrl = REDIS_URL, configOver = {}, hibpFetch, mlFetch } = {}) {
   await resetDatabase();
   const ownerPool = createPool(TEST_DB_URL, { max: 3 });
   await migrateUp(ownerPool);
@@ -42,7 +42,7 @@ export async function bootstrap({ redisUrl = REDIS_URL } = {}) {
   const { privateKey } = generateKeyPairSync('ed25519');
   const signer = loadSigner(privateKey.export({ type: 'pkcs8', format: 'pem' }));
   const app = createApp({
-    config: testConfig(), pool: appPool, redis, logger: createLogger({ level: 'silent' }), signer, passwordParams: FAST_PASSWORD_PARAMS,
+    config: testConfig(configOver), pool: appPool, redis, logger: createLogger({ level: 'silent' }), signer, passwordParams: FAST_PASSWORD_PARAMS, hibpFetch, mlFetch,
     // Tests register many users from one IP; per-IP limits are raised, the per-email login limit stays real.
     rateLimits: { registerPerIp: { limit: 1000, windowMs: 60_000 }, loginPerIp: { limit: 1000, windowMs: 60_000 } },
   });
