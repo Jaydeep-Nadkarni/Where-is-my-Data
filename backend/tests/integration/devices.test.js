@@ -160,3 +160,36 @@ describe('breach check', () => {
     assert.equal((await alice.c.get(`${base}/breach-check/password-range/zzzzz`)).status, 422);
   });
 });
+
+describe('desktop agent network telemetry', () => {
+  let token; let b; let carol;
+  const net = (extra = {}) => ({ day: today, process: 'chrome.exe', remote_ip: '142.250.183.14', remote_port: 443, protocol: 'tcp', remote_host: 'stats.g.doubleclick.net', scope: 'public', connections: 2, first_seen: new Date().toISOString(), last_seen: new Date().toISOString(), ...extra });
+  before(async () => {
+    carol = await newUser(env.url, 'carol');
+    b = `${API}/tenants/${carol.personalTenant.id}`;
+    token = (await enrol(carol, b, 'desktop')).body.device_token;
+  });
+
+  test('desktop rows are stored per process with server-side classification and summarised', async () => {
+    const r = await deviceCall('POST', '/device/network', token, { connections: [net(), net(), net({ process: 'Code.exe', remote_ip: '150.171.110.87', remote_host: null })] });
+    assert.equal(r.status, 202, JSON.stringify(r.body));
+    const s = (await carol.c.get(`${b}/network`)).body;
+    assert.equal(s.totals.processes, 2);
+    const dc = s.destinations.find((d) => d.destination === 'doubleclick.net');
+    assert.deepEqual([dc.connections, dc.tracker_category, dc.new_24h], [4, 'advertising', true]);
+    assert.equal(s.destinations.find((d) => d.process === 'Code.exe').unresolved, true);
+  });
+
+  test('bad process names, IPs and wrong device kinds are refused', async () => {
+    assert.equal((await deviceCall('POST', '/device/network', token, { connections: [net({ process: 'C:\\evil\\x.exe' })] })).status, 422);
+    assert.equal((await deviceCall('POST', '/device/network', token, { connections: [net({ remote_ip: 'not-an-ip' })] })).status, 422);
+    assert.equal((await deviceCall('POST', '/device/network', token, { connections: [net({ scope: 'loopback' })] })).status, 422);
+    const ext = (await enrol(carol, b, 'extension')).body.device_token;
+    assert.equal((await deviceCall('POST', '/device/network', ext, { connections: [net()] })).status, 409);
+    assert.equal((await deviceCall('POST', '/device/connections', token, { connections: [conn('a.test', 'b.test')] })).status, 409);
+  });
+
+  test('other tenants cannot read this network view', async () => {
+    assert.equal((await alice.c.get(`${b}/network`)).status, 404);
+  });
+});

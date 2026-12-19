@@ -29,6 +29,7 @@ import { createOverviewService, overviewRoutes } from './modules/analytics/overv
 import { createDevicesService, devicesRoutes } from './modules/devices/devices.js';
 import { createWebsitesService, websitesRoutes } from './modules/websites/websites.js';
 import { createBreachService, breachRoutes } from './modules/breach/breachCheck.js';
+import { createNetworkService, networkRoutes } from './modules/network/network.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
@@ -91,6 +92,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, devicesRoutes({ devices, tenantsService, rateLimiter }));
     app.use(API_PREFIX, websitesRoutes({ tenantsService, websites: createWebsitesService({ pool }) }));
     app.use(API_PREFIX, breachRoutes({ tenantsService, breach, rateLimiter }));
+    app.use(API_PREFIX, networkRoutes({ tenantsService, network: createNetworkService({ pool }) }));
     app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService, lineage, erasure, retention, incidents, devices };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware

@@ -1,6 +1,6 @@
 # Where is my Data? — Implementation Status
 
-Last updated: 2026-12-20 (end of Phase 6)
+Last updated: 2026-12-20 (end of Phase 7)
 
 ## Completed and tested
 
@@ -25,6 +25,7 @@ Last updated: 2026-12-20 (end of Phase 6)
 | Erasure: request → identity → plan (legal hold, dependencies) → execute → verify → signed certificate; retry-safe, locked, partial failures recorded | `backend/src/modules/erasure/` | integration (`erasure.test.js`) |
 | Dashboard (`apps/dashboard`): login/register, workspace switcher, Overview (live DB counts, events chart), Consent, Data Lineage (React Flow + discovery), Erasure (full workflow + certificate verify), Incidents (review, evidence, drafts), Settings (integration, service tokens, members, audit integrity). Simulated / suspected / unverified labels throughout | `apps/dashboard/` | built; clicked through against the live backend and a scratch seed copy: consent block, 3 incidents, discovery of 25 locations, erasure of user_402 to a valid certificate |
 | Browser extension (`apps/extension/src`, MV3): hostname-only observation, first/third party, curated tracker registry, pause/resume, popup, options/linking, policy-link finder; Devices, Websites and Personal Privacy pages; HIBP email check (needs key) and k-anonymity password check | `apps/extension/`, `backend/src/modules/{devices,websites,breach}` | integration 72/72 (11 new), extension 5/5, shared 4/4; loaded in real headless Chrome 159: linked, observed a local fake site, paused, synced, nothing beyond hostnames stored; password check run against the real Pwned Passwords API. Email check tested only against a fake HIBP (no key) |
+| Desktop app (`apps/desktop`, Electron) with unprivileged Windows agent: program-to-connection mapping, reverse DNS, pause, linking, revocation; Security Monitoring page; migration 0006 | `apps/desktop/`, `backend/src/modules/network` | integration 75/75, desktop 6/6; real run on the dev PC: linked through the UI, 35 live connections from 8 programs, synced, revoked from the backend and the app stopped |
 | Breach detection: outbox worker, bulk-export and read-burst rules, incidents with evidence, exact affected subjects, human-only lifecycle, drafts | `backend/src/modules/incidents/`, migration 0004 | integration (`incidents.test.js`) on the real seed app |
 | Retention: schedules, simulated advance notice, expiry through the erasure workflow, legal hold | `backend/src/modules/retention/` | integration |
 
@@ -57,10 +58,10 @@ Last updated: 2026-12-20 (end of Phase 6)
 - Local `.env` uses `POSTGRES_PORT=5433` because 5432 is taken by another project on the dev machine.
 - The dev database contains one demo account (`demo.owner@example.test`) and a demo enterprise tenant from the live run.
 
-## Next tasks (Phase 7: desktop app)
+## Next tasks (Phase 8: AI/ML)
 
-1. Electron app with secure IPC; Windows monitoring agent (process to connection mapping).
-2. Enrol as kind `desktop`; ingest connection metadata; Security Monitoring page.
+1. ML engine (FastAPI): policy fetch (SSRF-safe), clause extraction with validation, observed vs declared comparison.
+2. Anomaly detection (Isolation Forest) over access and network telemetry, with an evaluation set.
 3. Socket.IO live updates.
 
-Known limits: tracker list is small and hand-curated; registrable domain is approximate (no full Public Suffix List); requests that never get a response are not counted; extension not yet tested in incognito or on Firefox.
+Desktop limits: no traffic volume, no UDP, sampling can miss short connections, Windows only, no installer or auto-start yet.

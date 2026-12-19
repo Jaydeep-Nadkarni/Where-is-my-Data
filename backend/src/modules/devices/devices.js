@@ -62,7 +62,7 @@ export function createDevicesService({ pool, audit }) {
   }
 
   const list = (ctx) => withTenant(pool, ctx.tenant.id, async (c) => (await c.query(
-    `SELECT ${COLS}, (SELECT COALESCE(sum(count),0)::int FROM website_connections w WHERE w.device_id = d.id) AS connections
+    `SELECT ${COLS}, ((SELECT COALESCE(sum(count),0) FROM website_connections w WHERE w.device_id = d.id) + (SELECT COALESCE(sum(connections),0) FROM device_net_connections n WHERE n.device_id = d.id))::int AS connections
      FROM devices d WHERE tenant_id = $1 ORDER BY enrolled_at DESC`, [ctx.tenant.id])).rows);
 
   async function revoke(ctx, id) {
@@ -99,7 +99,33 @@ export function createDevicesService({ pool, audit }) {
     return { accepted, rejected, registry_version: REGISTRY_VERSION };
   }
 
-  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections };
+  // Desktop agent rows. Hosts come from reverse DNS (best effort); classification is recomputed here.
+  async function ingestNetwork(device, rows) {
+    let accepted = 0; let rejected = 0;
+    await withTenant(pool, device.tenant_id, async (c) => {
+      for (const r of rows) {
+        const host = r.remote_host ? normaliseHost(r.remote_host) : null;
+        if (r.remote_host && !host) { rejected += 1; continue; }
+        const site = host ? registrableDomain(host) : null;
+        const t = host ? classifyHost(host) : null;
+        await c.query(
+          `INSERT INTO device_net_connections (tenant_id, device_id, day, process, remote_ip, remote_port, protocol, remote_host, remote_site, scope,
+             tracker_category, tracker_entity, connections, first_seen, last_seen)
+           VALUES ($1,$2,$3,$4,$5,$6,'tcp',$7,$8,$9,$10,$11,$12,$13,$14)
+           ON CONFLICT (device_id, day, process, remote_ip, remote_port) DO UPDATE SET
+             connections = device_net_connections.connections + EXCLUDED.connections,
+             first_seen = LEAST(device_net_connections.first_seen, EXCLUDED.first_seen),
+             last_seen = GREATEST(device_net_connections.last_seen, EXCLUDED.last_seen),
+             remote_host = COALESCE(device_net_connections.remote_host, EXCLUDED.remote_host),
+             remote_site = COALESCE(device_net_connections.remote_site, EXCLUDED.remote_site)`,
+          [device.tenant_id, device.id, r.day, r.process, r.remote_ip, r.remote_port, host, site, r.scope, t?.category ?? null, t?.entity ?? null, r.connections, r.first_seen, r.last_seen]);
+        accepted += 1;
+      }
+    });
+    return { accepted, rejected };
+  }
+
+  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections, ingestNetwork };
 }
 
 export function requireDeviceToken(devices) {
@@ -125,6 +151,13 @@ const Connection = z.object({
 }).strict();
 const TelemetryBody = z.object({ connections: z.array(Connection).min(1).max(500) }).strict();
 const EnrolBody = z.object({ code: z.string().min(10).max(60), name: z.string().trim().min(1).max(100), kind: Kind }).strict();
+const NetRow = z.object({
+  day: Day, process: z.string().min(1).max(260).regex(/^[^\\/:*?"<>|\u0000-\u001f]+$/),
+  remote_ip: z.union([z.ipv4(), z.ipv6()]), remote_port: z.number().int().min(1).max(65535), protocol: z.literal('tcp'),
+  remote_host: Host.nullable(), scope: z.enum(['public', 'private']),
+  connections: z.number().int().min(1).max(100000), first_seen: Ts, last_seen: Ts,
+}).strict();
+const NetBody = z.object({ connections: z.array(NetRow).min(1).max(500) }).strict();
 const CodeBody = z.object({ kind: Kind }).strict();
 const IdParams = z.object({ tenantId: z.uuid(), deviceId: z.uuid() });
 
@@ -151,6 +184,10 @@ export function devicesRoutes({ devices, tenantsService, rateLimiter }) {
   r.post('/device/connections', requireDeviceToken(devices), validate({ body: TelemetryBody }), async (req, res) => {
     if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Website connections come from the browser extension');
     res.status(202).json(await devices.ingestConnections(req.device, req.valid.body.connections));
+  });
+  r.post('/device/network', requireDeviceToken(devices), validate({ body: NetBody }), async (req, res) => {
+    if (req.device.kind !== 'desktop') throw new AppError(409, 'wrong_device_kind', 'Network connections come from the desktop agent');
+    res.status(202).json(await devices.ingestNetwork(req.device, req.valid.body.connections));
   });
   return r;
 }

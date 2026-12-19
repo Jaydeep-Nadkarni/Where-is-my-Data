@@ -16,6 +16,7 @@ import NotBuilt from './pages/NotBuilt.jsx';
 import Personal from './pages/Personal.jsx';
 import Websites from './pages/Websites.jsx';
 import Devices from './pages/Devices.jsx';
+import Security from './pages/Security.jsx';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -29,7 +30,7 @@ const NAV = [
   { to: '/consent', label: 'Consent Management', icon: ShieldCheck, enterprise: true },
   { to: '/lineage', label: 'Data Lineage', icon: Network, enterprise: true },
   { to: '/erasure', label: 'Erasure Management', icon: Eraser, enterprise: true },
-  { to: '/security', label: 'Security Monitoring', icon: Activity, phase: 'Phase 7 (desktop agent) and Phase 8 (anomaly models)' },
+  { to: '/security', label: 'Security Monitoring', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: Siren, enterprise: true },
   { to: '/ai', label: 'AI Intelligence', icon: Brain, phase: 'Phase 8 (ML engine)' },
   { to: '/devices', label: 'Devices', icon: Monitor },
@@ -85,6 +86,7 @@ export default function App() {
             <Route path="/personal" element={<Personal />} />
             <Route path="/websites/*" element={<Websites />} />
             <Route path="/devices" element={<Devices />} />
+            <Route path="/security" element={<Security />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

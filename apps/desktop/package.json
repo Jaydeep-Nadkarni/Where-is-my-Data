@@ -1,0 +1,16 @@
+{
+  "name": "@wimd/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Where is my Data? desktop app (Electron) with an unprivileged Windows monitoring agent",
+  "type": "module",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron .",
+    "agent:once": "node agent/cli.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

@@ -96,6 +96,9 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 | POST | `/tenants/{id}/breach-check/email` | viewer+ | `{consent:true}`; own account email only; HIBP |
 | GET | `/tenants/{id}/breach-check/password-range/{prefix}` | viewer+ | 5 hex chars → Pwned Passwords range (text) |
 
+| POST | `/device/network` | device token (desktop) | `{connections:[{day,process,remote_ip,remote_port,protocol:'tcp',remote_host,scope,connections,first_seen,last_seen}]}` max 500 |
+| GET | `/tenants/{id}/network?days=` | analyst+ | programs and destinations from desktop agents (evidence level 1) |
+
 ### Planned (not implemented)
 
 - Personal telemetry and policy analysis endpoints.
