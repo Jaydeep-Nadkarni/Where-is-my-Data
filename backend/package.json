@@ -1,0 +1,25 @@
+{
+  "name": "@wimd/backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Where is my Data? backend (Express modular monolith)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node src/db/migrate-cli.js up",
+    "migrate:status": "node src/db/migrate-cli.js status",
+    "test": "node --test --test-concurrency=1 \"tests/unit/**/*.test.js\"",
+    "test:integration": "node --test --test-concurrency=1 \"tests/integration/**/*.test.js\""
+  },
+  "dependencies": {
+    "@wimd/schemas": "0.1.0",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  }
+}

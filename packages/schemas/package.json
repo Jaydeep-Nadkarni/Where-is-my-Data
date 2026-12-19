@@ -1,0 +1,17 @@
+{
+  "name": "@wimd/schemas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared validation schemas (event envelope, API error shape) for Where is my Data? components",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
