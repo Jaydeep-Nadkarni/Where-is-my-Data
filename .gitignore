@@ -11,3 +11,4 @@ __pycache__/
 coverage/
 seed_app_pristine/
 keys/
+seed_app/wimd_spool.jsonl

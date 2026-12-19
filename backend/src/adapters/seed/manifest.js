@@ -1,0 +1,48 @@
+// Storage registry for the CodeBharat seed app. Every entry was verified by inspection in Phase 0
+// (docs/PHASE0_INSPECTION_REPORT.md §4). Paths are relative to the seed app root.
+export const SEED_ASSETS = [
+  { key: 'sqlite.users', name: 'shop.db · users', storage_type: 'sqlite', location: 'shop.db#users', subject_key: 'users.id',
+    personal_fields: ['name', 'email', 'phone', 'dob', 'city', 'pincode', 'address'], business_fields: ['id', 'created_at'],
+    discovery_method: 'primary key = subject id', erasure_strategy: 'anonymise in place (row and id kept so orders stay valid)', verification_method: 're-query row; personal columns NULL' },
+  { key: 'sqlite.orders', name: 'shop.db · orders', storage_type: 'sqlite', location: 'shop.db#orders', subject_key: 'orders.user_id → users.id',
+    personal_fields: ['ship_address', 'ship_phone'], business_fields: ['id', 'user_id', 'item', 'amount', 'status', 'created_at'],
+    discovery_method: 'foreign key user_id = subject id', erasure_strategy: 'null shipping address and phone; keep order business fields', verification_method: 're-query; business fields unchanged; foreign_key_check clean' },
+  { key: 'sqlite.tickets', name: 'shop.db · tickets', storage_type: 'sqlite', location: 'shop.db#tickets', subject_key: 'tickets.user_id → users.id',
+    personal_fields: ['message'], business_fields: ['id', 'user_id', 'subject', 'created_at'],
+    discovery_method: 'foreign key user_id = subject id; free-text scan of other tickets for subject email/phone', erasure_strategy: 'replace message text; redact identifiers mentioned in other tickets', verification_method: 're-query and free-text scan' },
+  { key: 'sqlite.marketing_list', name: 'shop.db · marketing_list', storage_type: 'sqlite', location: 'shop.db#marketing_list', subject_key: 'email (exact) or normalised phone — no user_id column',
+    personal_fields: ['email', 'name', 'phone', 'segment'], business_fields: [],
+    discovery_method: 'exact normalised email or E.164 phone', erasure_strategy: 'delete row (no business value, no references)', verification_method: 're-scan by email and phone' },
+  { key: 'log.app', name: 'logs/app.log', storage_type: 'log', location: 'logs/app.log', subject_key: 'user=<id> token, email or phone in line',
+    personal_fields: ['name', 'phone', 'email', 'address', 'ticket text', 'ip'], business_fields: ['timestamp', 'event', 'order id', 'total'],
+    discovery_method: 'line scan: user token, exact email, any phone format', erasure_strategy: 'rewrite matched lines: pseudonymise user id, redact identifiers and message text', verification_method: 're-scan file' },
+  { key: 'log.access', name: 'logs/access.log', storage_type: 'log', location: 'logs/access.log', subject_key: '/api/users/<id> in line',
+    personal_fields: ['subject id'], business_fields: ['timestamp', 'staff id', 'endpoint', 'row count'],
+    discovery_method: 'line scan for subject id in path', erasure_strategy: 'pseudonymise subject id (decision D7: line kept as security evidence)', verification_method: 're-scan file' },
+  { key: 'json.analytics', name: 'data/analytics/events_*.json', storage_type: 'json', location: 'data/analytics/', subject_key: 'event.user',
+    personal_fields: ['user', 'phone_hash_hint (plaintext phone)', 'city'], business_fields: ['event', 'device', 'ts'],
+    discovery_method: 'event.user = subject id or normalised phone_hash_hint', erasure_strategy: 'pseudonymise user, null phone and city; keep event counts', verification_method: 're-scan all files' },
+  { key: 'export.orders', name: 'data/exports/orders_export_2026-11.json', storage_type: 'export', location: 'data/exports/orders_export_2026-11.json', subject_key: 'row.user_id',
+    personal_fields: ['ship_address', 'ship_phone'], business_fields: ['order_id', 'user_id', 'item', 'amount', 'status', 'created_at'],
+    discovery_method: 'row.user_id = subject id or normalised ship_phone', erasure_strategy: 'null shipping fields in matched rows', verification_method: 're-scan file' },
+  { key: 'cache.session', name: 'data/cache/session_cache.json', storage_type: 'cache', location: 'data/cache/session_cache.json', subject_key: 'object key',
+    personal_fields: ['name', 'email', 'cart'], business_fields: [],
+    discovery_method: 'key = subject id or exact email', erasure_strategy: 'delete entry', verification_method: 're-scan file' },
+  { key: 'backup.users', name: 'data/backups/users_backup_2026-10-31.json', storage_type: 'backup', location: 'data/backups/users_backup_2026-10-31.json', subject_key: 'row.id',
+    personal_fields: ['name', 'email', 'phone', 'dob', 'city', 'pincode', 'address'], business_fields: ['id', 'created_at'],
+    discovery_method: 'row.id = subject id, exact email or normalised phone', erasure_strategy: 'anonymise row in this registered local backup (same as users table)', verification_method: 're-scan file' },
+];
+
+// Verified relationships (Phase 0 §4). Used for lineage visualisation and dependency analysis.
+export const SEED_LINEAGE = [
+  ['sqlite.users', 'sqlite.orders', 'foreign_key', 'orders.user_id REFERENCES users(id) (declared; not enforced at runtime)'],
+  ['sqlite.users', 'sqlite.tickets', 'foreign_key', 'tickets.user_id REFERENCES users(id) (declared; not enforced at runtime)'],
+  ['sqlite.users', 'sqlite.marketing_list', 'linked_by_contact', 'same email; phone in +91 format; no foreign key'],
+  ['sqlite.users', 'backup.users', 'copy', 'full copy of users dated 2026-10-31'],
+  ['sqlite.users', 'cache.session', 'derived', 'name and email copied into session cache'],
+  ['sqlite.users', 'json.analytics', 'derived', 'user id, phone and city copied into analytics events'],
+  ['sqlite.orders', 'export.orders', 'copy', 'full export of orders including shipping fields'],
+  ['sqlite.orders', 'log.app', 'logged_by', 'order_created lines include name, phone, address'],
+  ['sqlite.tickets', 'log.app', 'logged_by', 'ticket_opened lines include email and message text'],
+  ['sqlite.users', 'log.access', 'logged_by', 'staff reads of /api/users/<id>'],
+];

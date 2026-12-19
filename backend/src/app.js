@@ -17,6 +17,8 @@ import { createTenantsService } from './modules/tenants/tenants.service.js';
 import { tenantsRoutes } from './modules/tenants/tenants.routes.js';
 import { createServiceTokenService, serviceTokenRoutes } from './modules/service-tokens/serviceTokens.js';
 import { createEventsService, eventsRoutes } from './modules/events/events.js';
+import { createConsentService } from './modules/consent/consent.service.js';
+import { consentRoutes } from './modules/consent/consent.routes.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
@@ -56,6 +58,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     const serviceTokens = createServiceTokenService({ pool, audit });
     const eventsService = createEventsService({ pool });
     const rateLimiter = createRateLimiter(redis);
+    const consentService = createConsentService({ pool, audit });
 
     app.use(API_PREFIX, loadSession(authService), requireCsrf());
     app.use(API_PREFIX, authRoutes({ authService, tenantsService, rateLimiter, cookieSecure: config.cookieSecure, rateLimits }));
@@ -63,7 +66,8 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, auditRoutes({ pool, auditService: audit, tenantsService }));
     app.use(API_PREFIX, serviceTokenRoutes({ serviceTokens, tenantsService }));
     app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
-    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService };
+    app.use(API_PREFIX, consentRoutes({ pool, consentService, auditService: audit, tenantsService, serviceTokens }));
+    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware
 
