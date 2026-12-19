@@ -1,4 +1,4 @@
-# PRIVARA — Implementation Status
+# Where is my Data? — Implementation Status
 
 Last updated: 2026-12-20 (end of Phase 0)
 
@@ -14,9 +14,9 @@ None yet. No backend, dashboard, extension, desktop app or ML engine code exists
 ## Test results
 
 - Seed endpoints exercised on a scratch copy: all 4 routes behave as documented in API_SPECIFICATION.md Part A.
-- No PRIVARA tests exist yet.
+- No Where is my Data? tests exist yet.
 
-## Known issues in the seed (not PRIVARA bugs)
+## Known issues in the seed (not Where is my Data? bugs)
 
 - Unknown user returns 200 `{}`; FKs not enforced; `phone_hash_hint` is plaintext; log actors hard-coded.
 

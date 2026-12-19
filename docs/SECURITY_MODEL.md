@@ -1,8 +1,8 @@
-# PRIVARA — Security Model
+# Where is my Data? — Security Model
 
 ## Seed app baseline [VERIFIED]
 
-No auth, binds 0.0.0.0, unauthenticated full-table export, hard-coded actor ids in logs, plaintext PII in logs and analytics (`phone_hash_hint` is not a hash), FK enforcement off, destructive `seed.py` beside the data. These are intentional competition conditions; PRIVARA mitigates them through the hook, gateway and network isolation, without rewriting the seed.
+No auth, binds 0.0.0.0, unauthenticated full-table export, hard-coded actor ids in logs, plaintext PII in logs and analytics (`phone_hash_hint` is not a hash), FK enforcement off, destructive `seed.py` beside the data. These are intentional competition conditions; Where is my Data? mitigates them through the hook, gateway and network isolation, without rewriting the seed.
 
 ## Threats and controls [PROPOSED]
 

@@ -1,4 +1,4 @@
-# PRIVARA — Database Design
+# Where is my Data? — Database Design
 
 ## Part A — Seed SQLite (`seed_app/shop.db`) [VERIFIED-RUN, read-only]
 
@@ -11,7 +11,7 @@ CREATE TABLE marketing_list(email TEXT,name TEXT,phone TEXT,segment TEXT);
 
 Counts: users 500, orders 1,037, tickets 191, marketing_list 361. FK enforcement is off by default (`PRAGMA foreign_keys=0`). No orphans at inspection time.
 
-Policy: PRIVARA does not alter the seed schema. Any PRIVARA bookkeeping lives in PostgreSQL. (If a local table is ever needed in `shop.db`, it will be additive and approved first.)
+Policy: Where is my Data? does not alter the seed schema. Any Where is my Data? bookkeeping lives in PostgreSQL. (If a local table is ever needed in `shop.db`, it will be additive and approved first.)
 
 ## Part B — PostgreSQL governance DB [PROPOSED]
 

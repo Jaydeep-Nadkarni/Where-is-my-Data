@@ -122,9 +122,9 @@ Inferred risks: simultaneous log rewriting while `app.py` appends can lose lines
 
 | Need | Integration point | Notes |
 |---|---|---|
-| Consent enforcement on marketing | **In-process hook** in `app.py` (`privara_hook.py`, stdlib only), called before sending; fail-closed call to PRIVARA consent API | README allows "files, tables and hooks". About 3 added lines. With `PRIVARA_ENABLED` unset the app runs exactly as original. |
+| Consent enforcement on marketing | **In-process hook** in `app.py` (`wimd_hook.py`, stdlib only), called before sending; fail-closed call to Where is my Data? consent API | README allows "files, tables and hooks". About 3 added lines. With `WIMD_ENABLED` unset the app runs exactly as original. |
 | Access/export telemetry | Same hook emits a structured event (actor, endpoint, table, row ids, fields) to the backend; spool file if backend is down | Gives exact records and fields for breach impact, instead of parsing log text. |
-| Attributable actors | Hook reads an `X-Privara-Actor` header set by a PRIVARA gateway or a staff token | The seed's hard-coded staff ids stay in its own logs untouched. |
+| Attributable actors | Hook reads an `X-WIMD-Actor` header set by a Where is my Data? gateway or a staff token | The seed's hard-coded staff ids stay in its own logs untouched. |
 | Discovery and erasure | Backend **seed adapter** (Node) reading/writing SQLite, JSON and logs per the storage registry above | Anonymise in place, keep keys and business columns, atomic file replace, before/after hashes. |
 | Network isolation | In Docker, the seed is reachable only from the backend network | Prevents bypassing the hook via direct port access. |
 
@@ -135,7 +135,7 @@ Identity resolution rule: destructive matches only on `users.id`, exact normalis
 The structure in Claude.md section 4, with two changes:
 
 - keep the seed at `seed_app/` (unchanged path, as the README expects);
-- add `seed_app/privara_hook.py` as the only new file inside the seed, plus a small hook call in `app.py` (needs your approval).
+- add `seed_app/wimd_hook.py` as the only new file inside the seed, plus a small hook call in `app.py` (needs your approval).
 
 ## 9. Implementation roadmap
 
@@ -162,11 +162,10 @@ See `IMPLEMENTATION_ROADMAP.md`. First tasks are listed in section 11 below.
 3. PostgreSQL migrations: tenants, users, tenant_members, data_subjects, consent_records, consent_events, audit_events.
 4. Auth (session cookie + CSRF, argon2 password hashing) and tenant-scoped RBAC.
 5. Consent module with hash-chained append-only events and signed checkpoints; concurrency via row locks.
-6. `privara_hook.py` + hook call in `app.py`; mandatory test: grant → send OK → withdraw → send blocked (403) → audit shows both events.
+6. `wimd_hook.py` + hook call in `app.py`; mandatory test: grant → send OK → withdraw → send blocked (403) → audit shows both events.
 7. Storage registry + seed discovery adapter; dry-run discovery of user_402 across S1–S10.
 
 ## Decisions needed from you
 
 1. **Hook inside `app.py`** (recommended: small additive edit, real in-process enforcement) **or gateway only** (seed file untouched, but bypassable unless the port is isolated).
-2. Product name in docs and UI: **PRIVARA** (your message) or "Where is my data?" (Claude.md). Docs currently use PRIVARA.
-3. Erasure for `access.log` (S6): pseudonymise the subject id (recommended) or retain as security evidence with justification.
+2. Erasure for `access.log` (S6): pseudonymise the subject id (recommended) or retain as security evidence with justification.
