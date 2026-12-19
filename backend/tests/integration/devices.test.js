@@ -67,11 +67,12 @@ describe('enrolment', () => {
 
   test('revocation blocks the device immediately and is audited', async () => {
     const r = await enrol(alice, base);
-    assert.equal((await deviceCall('POST', '/device/connections', r.body.device_token, { connections: [conn('news.example.com', 'cdn.example.com')] })).status, 202);
+    const first = await deviceCall('POST', '/device/connections', r.body.device_token, { connections: [conn('news.example.com', 'cdn.example.com')] });
+    assert.equal(first.status, 202, JSON.stringify(first.body));
     assert.equal((await alice.c.del(`${base}/devices/${r.body.device.id}`)).status, 204);
     assert.equal((await deviceCall('POST', '/device/connections', r.body.device_token, { connections: [conn('news.example.com', 'cdn.example.com')] })).status, 401);
     assert.equal((await alice.c.del(`${base}/devices/${r.body.device.id}`)).status, 404);
-    const audit = (await alice.c.get(`${base}/audit?limit=100`)).body;
+    const audit = (await alice.c.get(`${base}/audit/events?limit=200`)).body;
     const actions = (audit.events ?? audit.entries ?? []).map((e) => e.action);
     assert.ok(actions.includes('device.revoked') && actions.includes('device.enrolled'));
   });
@@ -144,7 +145,7 @@ describe('breach check', () => {
   });
 
   test('the email is not written to the audit log', async () => {
-    const { rows } = await env.ownerPool.query("SELECT details::text AS d FROM audit_log WHERE action = 'breach_check.email'");
+    const { rows } = await env.ownerPool.query("SELECT details::text AS d FROM audit_events WHERE action = 'breach_check.email'");
     assert.ok(rows.length >= 1);
     assert.ok(rows.every((r) => !r.d.includes(alice.email)));
   });

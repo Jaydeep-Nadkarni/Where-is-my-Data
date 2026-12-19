@@ -22,5 +22,7 @@ export const api = {
   post: (p, b = {}) => call('POST', p, b),
   put: (p, b) => call('PUT', p, b),
   del: (p) => call('DELETE', p),
+  // Plain-text GET (the Pwned Passwords range response).
+  text: async (p) => { const res = await fetch(`/api/v1${p}`, { credentials: 'same-origin' }); if (!res.ok) throw new ApiError(res.status, null); return res.text(); },
   clearCsrf: () => { csrf = null; },
 };

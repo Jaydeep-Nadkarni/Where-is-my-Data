@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { tenantContext, requirePermission } from '../tenants/tenant.middleware.js';
-import { withTenant, withSystem } from '../../db/context.js';
+import { withTenant, withSystem, useTenant } from '../../db/context.js';
 import { newToken, tokenHash } from '../../utils/tokens.js';
 import { AppError, notFound, unauthorized } from '../../utils/errors.js';
 import { normaliseHost, registrableDomain } from '@wimd/shared/domains';
@@ -42,6 +42,7 @@ export function createDevicesService({ pool, audit }) {
          RETURNING tenant_id, user_id`, [tokenHash(code).toString('hex'), kind]);
       if (!rows[0]) throw unauthorized('Invalid or expired enrolment code');
       const { tenant_id: tenantId, user_id: userId } = rows[0];
+      await useTenant(c, tenantId); // the device row and its audit event belong to the tenant's chain
       const d = (await c.query(`INSERT INTO devices (tenant_id, user_id, kind, name, token_hash) VALUES ($1,$2,$3,$4,$5) RETURNING ${COLS}, tenant_id`,
         [tenantId, userId, kind, name, tokenHash(token).toString('hex')])).rows[0];
       await audit.append(c, { tenantId, actor: { type: 'user', id: userId }, action: 'device.enrolled', target: { type: 'device', id: d.id }, details: { kind, name } });

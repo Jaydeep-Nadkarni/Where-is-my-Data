@@ -84,6 +84,18 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 
 | GET | `/tenants/{id}/overview` | viewer+ | live counts for the dashboard (integration, assets, subjects, consent, erasure, retention, incidents, events by day) |
 
+| GET | `/tenants/{id}/devices` | analyst+ | linked devices |
+| POST | `/tenants/{id}/devices/enrolment-codes` | admin+ | `{kind}` → one-time code (10 min) |
+| DELETE | `/tenants/{id}/devices/{deviceId}` | admin+ | revoke |
+| POST | `/devices/enrol` | none (code) | `{code,name,kind}` → device token; rate-limited |
+| GET | `/device/me` | device token | |
+| POST | `/device/connections` | device token (extension) | `{connections:[{day,page_host,request_host,request_type,count,first_seen,last_seen}]}` max 500; server classifies |
+| GET | `/tenants/{id}/websites?days=` | analyst+ | site summary, tracker categories (evidence level 1) |
+| GET | `/tenants/{id}/websites/{site}` | analyst+ | destinations for one site |
+| GET | `/tenants/{id}/breach-check` | viewer+ | which checks are enabled |
+| POST | `/tenants/{id}/breach-check/email` | viewer+ | `{consent:true}`; own account email only; HIBP |
+| GET | `/tenants/{id}/breach-check/password-range/{prefix}` | viewer+ | 5 hex chars → Pwned Passwords range (text) |
+
 ### Planned (not implemented)
 
 - Personal telemetry and policy analysis endpoints.

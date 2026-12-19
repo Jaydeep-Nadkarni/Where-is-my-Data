@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Where is my Data? · Settings</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap" style="max-width:560px">
+  <h1>Where is my Data? · Settings</h1>
+  <p class="muted">Link this browser to your dashboard so the sites you visit and the companies they connect to appear in Personal Privacy. Only hostnames, request types, counts and times are sent.</p>
+  <h2>Link to dashboard</h2>
+  <div id="linked" hidden><p>Linked as <b id="dev-name"></b> to <span id="dev-url"></span>. <span id="dev-revoked" class="badge bad" hidden>revoked</span></p>
+    <button id="sync-now">Sync now</button> <button id="unlink">Unlink this browser</button> <span id="sync-result" class="muted small"></span></div>
+  <form id="enrol">
+    <label for="url">Backend address</label><input id="url" required placeholder="http://127.0.0.1:4000" value="http://127.0.0.1:4000">
+    <label for="code">One-time link code (Dashboard → Devices → Link a browser)</label><input id="code" required autocomplete="off" placeholder="wimd_ec_...">
+    <label for="name">Name for this browser</label><input id="name" required maxlength="100" value="Chrome">
+    <p><button class="primary" type="submit">Link</button> <span id="enrol-result" class="muted"></span></p>
+  </form>
+  <h2>Local data</h2>
+  <button id="clear">Clear data stored in this browser</button> <span id="clear-result" class="muted small"></span>
+  <div class="note">What is never collected: page contents, URL paths and query strings, cookies, headers, passwords, form fields and request bodies. Encrypted (HTTPS) payloads are not visible to the extension. You can pause monitoring from the toolbar popup at any time, and revoke this browser from the dashboard.</div>
+</div><script type="module" src="options.js"></script></body></html>

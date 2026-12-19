@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Where is my Data?",
+  "version": "0.1.0",
+  "description": "Shows which companies the websites you visit connect to. Records destination hostnames only, never page contents, URL paths, headers or form data.",
+  "minimum_chrome_version": "116",
+  "permissions": ["webRequest", "storage", "alarms", "activeTab", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "sw.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Where is my Data?" },
+  "options_page": "options.html",
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'" }
+}
