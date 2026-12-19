@@ -11,7 +11,7 @@ Base: `http://localhost:8000`. No auth.
 | GET | `/api/admin/export?table=users\|orders\|tickets` | full table array; 400 `{"error":"table"}` otherwise | access.log `admin=staff_9` |
 | POST | `/api/marketing/send/{user_id}` | `{"sent_to": phone, "message": "Festive offer for you!"}`; 404 `{}` if unknown | app.log `marketing_sms_sent` with name and phone |
 
-[PROPOSED] With the hook enabled, marketing send for a subject without granted `marketing` consent (fields `phone`, `name`) returns `403 {"error":"consent_required","purpose":"marketing"}` and logs nothing personal.
+[IMPLEMENTED, TESTED] With `WIMD_ENABLED=1`, marketing send for a subject without granted `marketing` consent (fields `phone`, `name`) returns `403 {"error":"consent_required","purpose":"marketing","reason":…}` and logs nothing personal. It also fails closed (403) when the backend is unreachable or the token is wrong. With `WIMD_ENABLED` unset the seed behaves exactly as supplied. `SEED_PORT` and `SEED_HOST` override the listen address (default 0.0.0.0:8000, as supplied).
 
 ## Part B — Where is my Data? backend API
 
@@ -42,9 +42,47 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 | POST | `/internal/events` | service token | `{events:[EventEnvelope ×1–100]}` → 202 `{accepted, duplicates}`; source must match the token; `actor.verified` always stored as false |
 | GET | `/tenants/{id}/events?type&limit` | analyst+ | ingested events, newest first |
 
+### Implemented and tested (Phase 3)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/tenants/{id}/consent/purposes` | viewer+ | |
+| POST | `/tenants/{id}/consent/purposes` | admin+ | `{key, name, description, fields[], notice_version}`; 409 duplicate key |
+| GET | `/tenants/{id}/subjects/{ref}/consents` | analyst+ | current state per purpose and field |
+| PUT | `/tenants/{id}/subjects/{ref}/consents/{purpose}` | admin+ | staff records the subject's choice: `{fields:{phone:true,name:false}, notice_version?, context?}`. Grant and withdraw are the same call. Grants need the current notice version (409 `stale_notice`) |
+| GET | `/tenants/{id}/subjects/{ref}/consent-history` | analyst+ | hash-chained consent events |
+| GET | `/tenants/{id}/consent/decisions?limit` | analyst+ | every allow/deny decision |
+| GET | `/tenants/{id}/consent/verify`, POST `/consent/checkpoints` | analyst+ / admin+ | consent chain verification and signed checkpoints |
+| PUT | `/internal/subjects/{ref}/consents/{purpose}` | service token | the integrated app relays the subject's own choice |
+| POST | `/internal/consent/check` | service token | `{subject_ref, purpose, fields[], operation?}` → `{allowed, reason}`; reasons: `unknown_purpose`, `field_not_in_purpose`, `no_consent_recorded`, `subject_erased`, `consent_not_granted` |
+| POST | `/tenants/{id}/integrations/seed-app` | admin+ | binds the seed app to this tenant and records 10 storage assets and 10 lineage edges; 201 first time, 200 after; 409 if bound to another tenant |
+| GET | `/tenants/{id}/assets` | analyst+ | storage registry |
+| GET | `/tenants/{id}/lineage` | analyst+ | `{nodes, edges, evidence_level:"verified_by_inspection"}` |
+| POST | `/tenants/{id}/subjects/{ref}/discover` | analyst+ | read-only; per-asset counts and locators (row ids, line numbers), never personal values; uncertain matches listed separately |
+| PUT | `/tenants/{id}/subjects/{ref}/legal-hold` | admin+ | `{hold, reason}` (reason required to place a hold) |
+| POST | `/tenants/{id}/erasure-requests` | admin+ | `{subject_ref}` → 201 `received`; 404 if not in the seed; 409 if one is open or the subject is already erased |
+| GET | `/tenants/{id}/erasure-requests`, `/erasure-requests/{rid}` | analyst+ | detail includes per-storage actions; raw identifiers are never returned |
+| POST | `/erasure-requests/{rid}/verify-identity` | admin+ | `{method: email_otp_simulated \| staff_document_check \| account_session, note?}` |
+| POST | `/erasure-requests/{rid}/plan` | admin+ | legal hold → `blocked`; otherwise discovery, dependency analysis, per-storage actions → `planned` |
+| POST | `/erasure-requests/{rid}/execute` | admin+ | erases or anonymises each storage, verifies each, checks SQLite integrity and preserved order fields → `completed` (certificate issued) or `completed_with_exceptions`. Retry-safe; concurrent calls get 409 `erasure_in_progress` |
+| POST | `/erasure-requests/{rid}/certificate` | admin+ | finalise a `completed_with_exceptions` request; the certificate lists the exceptions |
+| GET | `/erasure-requests/{rid}/certificate`, `/certificate/verify` | analyst+ | signed body; verify recomputes the hash and checks the Ed25519 signature |
+| POST/GET | `/tenants/{id}/retention/schedules` | admin+ / analyst+ | `{subject_ref, reason, due_at, notice_days}`; one active schedule per subject |
+| POST | `/retention/schedules/{sid}/cancel` | admin+ | |
+| POST | `/tenants/{id}/retention/run` | admin+ | `{as_of?}` (simulation, refused in production). Per schedule: legal hold → blocked; notice window → simulated notice; due and notified → retention erasure through the same workflow |
+
+### Implemented and tested (Phase 4)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/tenants/{id}/incidents?status&limit` | analyst+ | with affected-subject counts |
+| GET | `/tenants/{id}/incidents/{iid}` | analyst+ | evidence (event summaries, no personal values), history, affected summary by field, allowed transitions |
+| GET | `/tenants/{id}/incidents/{iid}/affected?limit&offset` | analyst+ | subject refs, fields, basis |
+| GET | `/tenants/{id}/incidents/{iid}/drafts` | analyst+ | internal alert, affected-person notice, regulator report; all `sent:false` |
+| POST | `/tenants/{id}/incidents/{iid}/transition` | analyst+ (triage), admin+ (decisions) | `{to, note?}`; note required for decisions; 409 on invalid transition |
+| POST | `/tenants/{id}/detection/run` | admin+ | runs the detector now (the worker also runs every 5 s) |
+
 ### Planned (not implemented)
 
-- Consent: `GET /subjects/{id}/consents`, `PUT /subjects/{id}/consents/{purpose}`, `GET /subjects/{id}/consent-events`; internal `POST /internal/consent/check`.
-- Lineage: `GET /assets`, `POST /subjects/{id}/discover`.
-- Erasure: `POST /erasure-requests`, `/verify-identity`, `/plan`, `/execute`, `GET /erasure-requests/{id}/certificate`.
-- Retention, incidents, personal telemetry and policy analysis endpoints.
+- Personal telemetry and policy analysis endpoints.
+- Scheduled retention runs (BullMQ) and live updates (Socket.IO).

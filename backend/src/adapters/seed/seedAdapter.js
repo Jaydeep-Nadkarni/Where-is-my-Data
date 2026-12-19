@@ -13,9 +13,12 @@ const USER_PII = ['name', 'email', 'phone', 'dob', 'city', 'pincode', 'address']
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const pseudonymFor = (requestId, ref) => `erased_${sha(`${requestId}:${ref}`).slice(0, 12)}`;
 
-export class ConcurrentModificationError extends Error {}
+export class ConcurrentModificationError extends Error {
+  constructor(message) { super(message); this.name = 'ConcurrentModificationError'; }
+}
 
-export function createSeedAdapter({ rootDir }) {
+// beforeReplace: test-only hook, called after the new content is written to a temp file and before the swap.
+export function createSeedAdapter({ rootDir, beforeReplace }) {
   const root = resolve(rootDir);
   const file = (rel) => {
     const p = resolve(root, rel);
@@ -164,6 +167,7 @@ export function createSeedAdapter({ rootDir }) {
     if (!changed) return { processed: 0, before_hash: sha(before), after_hash: sha(before) };
     const tmp = `${p}.wimd-tmp`;
     writeFileSync(tmp, content, { flag: 'w' });
+    beforeReplace?.(rel);
     const now = statSync(p);
     if (now.size !== st.size || now.mtimeMs !== st.mtimeMs) { rmSync(tmp, { force: true }); throw new ConcurrentModificationError(`${rel} changed during erasure; retry`); }
     renameSync(tmp, p);
@@ -305,7 +309,22 @@ export function createSeedAdapter({ rootDir }) {
     }));
   }
 
+  // Maps record ids from a seed table to the subjects they belong to (read-only). Unknown ids are returned separately.
+  const OWNER_SQL = { users: 'SELECT id AS rid, id AS owner FROM users', orders: 'SELECT id AS rid, user_id AS owner FROM orders', tickets: 'SELECT id AS rid, user_id AS owner FROM tickets' };
+  function ownersOf(table, ids) {
+    const q = OWNER_SQL[table];
+    if (!q) throw new Error(`no owner mapping for table ${table}`);
+    const map = new Map(withDb(true, (d) => d.prepare(q).all()).map((r) => [String(r.rid), r.owner]));
+    const owners = new Map(); const unknown = [];
+    for (const id of ids) {
+      const o = map.get(String(id));
+      if (!o) { unknown.push(id); continue; }
+      owners.set(o, (owners.get(o) ?? 0) + 1);
+    }
+    return { owners, unknown };
+  }
+
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, discover, eraseAsset, businessSnapshot, integrity, assetExists, keys: Object.keys(finders) };
+  return { resolveIdentity, discover, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
 }

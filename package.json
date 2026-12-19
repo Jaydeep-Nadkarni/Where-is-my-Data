@@ -1,14 +1,15 @@
 {
   "name": "where-is-my-data",
   "private": true,
-  "description": "Where is my Data? — privacy intelligence and governance platform (monorepo root)",
+  "description": "Where is my Data? \u2014 privacy intelligence and governance platform (monorepo root)",
   "type": "module",
   "engines": {
     "node": ">=22.13 <23"
   },
   "workspaces": [
     "backend",
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present",
@@ -17,6 +18,8 @@
     "dev:backend": "npm run dev -w backend",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
-    "seed:verify": "node scripts/verify-seed-integrity.js"
+    "seed:verify": "node scripts/verify-seed-integrity.js",
+    "dev:dashboard": "npm run dev -w @wimd/dashboard",
+    "build:dashboard": "npm run build -w @wimd/dashboard"
   }
 }

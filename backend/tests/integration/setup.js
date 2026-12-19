@@ -83,6 +83,7 @@ export function client(baseUrl) {
     get: (p, h) => call('GET', p, undefined, h),
     post: (p, b, h) => call('POST', p, b ?? {}, h),
     patch: (p, b, h) => call('PATCH', p, b, h),
+    put: (p, b, h) => call('PUT', p, b, h),
     del: (p, h) => call('DELETE', p, undefined, h),
     get cookie() { return cookie; },
     set cookie(v) { cookie = v; },

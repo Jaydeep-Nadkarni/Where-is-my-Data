@@ -10,7 +10,7 @@ No auth, binds 0.0.0.0, unauthenticated full-table export, hard-coded actor ids 
 |---|---|
 | Bypassing consent by calling the seed directly | In-process hook (fail-closed) + seed only on internal Docker network |
 | Forged consent or tampered history | Server-side enforcement only; append-only tables with UPDATE/DELETE blocked; SHA-256 hash chain; Ed25519-signed checkpoints; `/audit/verify` |
-| Race between grant and withdraw | `SELECT … FOR UPDATE` on consent_records + per-tenant chain sequence in one transaction |
+| Race between grant and withdraw | per-subject `pg_advisory_xact_lock` + per-tenant chain sequence in one transaction (implemented) |
 | Wrong-person erasure | Match only on subject id, exact normalised email, exact E.164 phone; names never used; uncertain matches reported, not erased |
 | Partial erasure | Per-asset idempotent actions, before/after hashes, atomic file replace, post-verification, certificate lists failures |
 | Cross-tenant access | tenant_id on all rows, RLS, repository layer requires tenant context, tests |
@@ -32,6 +32,28 @@ No auth, binds 0.0.0.0, unauthenticated full-table export, hard-coded actor ids 
 - Service tokens: shown once, hashed at rest, bound to one enterprise tenant and one event source, revocable. Actor identities claimed by integrations are always stored as unverified.
 
 Known gaps: the backend logs in as the schema owner and then switches role, so a compromised backend process could switch back (production needs a separate login role). A deleted tail is only detectable up to the latest checkpoint, and checkpoints are created on request (no schedule yet). The signing key is a local file. Registration returns 409 for an existing email, which reveals that the email is registered (mitigated by the per-IP rate limit).
+
+## Implemented controls (Phase 3, tested)
+
+- Consent is enforced server-side in `POST /internal/consent/check`. The seed hook fails closed: backend unreachable, bad token or hook misconfigured all deny. No caching, so a withdrawal applies to the next request. Every decision is stored.
+- Consent changes and enforcement are field- and purpose-specific; grants need the current notice version; changes are serialised per subject (30 concurrent operations tested).
+- Erasure matches only on subject id, exact normalised email and E.164 phone. Name-only matches and phone numbers on other accounts are reported as uncertain and never changed.
+- Erasure execution holds a per-request advisory lock; each storage action is idempotent; files are rewritten through a temp file and replaced only if they did not change since they were read (tested with a concurrent append).
+- Discovery and erasure responses carry locators and counts, never personal values. Raw identifiers are kept on the request only until the certificate is issued, then replaced with SHA-256 digests.
+- Certificates are signed with Ed25519 under a separate signing domain, append-only, and verifiable through the API.
+- Legal hold blocks planning and execution, including a hold placed after planning. Retention honours legal hold and records advance notice before erasing.
+- Retention `as_of` simulation is refused when `NODE_ENV=production`.
+
+Known gaps (Phase 3): identity verification is recorded, not performed (`email_otp_simulated` is flagged as simulated). The registered backup is the only backup covered. The seed has no authentication of its own, so the hook protects marketing send but not the read and export endpoints; those are observed through telemetry and will feed breach detection in Phase 4.
+
+## Implemented controls (Phase 4, tested)
+
+- Detection is deterministic and runs server-side on the event outbox; events are processed once (SKIP LOCKED) and only inside their tenant's RLS context.
+- Incidents start as DETECTED (suspicion). Confirmation, false-positive, containment and resolution need an admin and a note; every change is in an append-only history and the audit chain.
+- Actor ids from the seed are recorded as unverified everywhere, including drafts.
+- Drafts are never sent, and no person notice is drafted before confirmation.
+
+Known gaps (Phase 4): thresholds are global constants, not per tenant; only two rules exist; no Socket.IO push yet.
 
 ## Honest limits
 
