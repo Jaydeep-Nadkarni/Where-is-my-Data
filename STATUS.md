@@ -1,0 +1,55 @@
+# Where is my Data? — Status
+
+Short, always-current summary. Updated in the same commit as every change (see CLAUDE.md §16).
+Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; decisions in `docs/DECISIONS.md`.
+
+**Last updated:** 2026-12-20 · **Current phase:** 8 of 9 done · **Next:** Phase 9, integration, validation and demo prep
+
+## What works now
+
+| Area | State | How it was checked |
+| --- | --- | --- |
+| Backend foundation (auth, workspaces, roles, row-level isolation, tamper-evident audit log) | Done | integration tests |
+| Consent per purpose and per field, enforced in the seed app | Done | tests: grant, use, withdraw, blocked, audit |
+| Data discovery, lineage, erasure with signed certificate, retention | Done | tests + erasure of user_402 on a scratch seed copy |
+| Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
+| Dashboard (all 12 sections) | Done | clicked through against the live backend |
+| Browser extension (MV3): connections, trackers, pause, linking, policy link finder | Done | real headless Chrome on a local fake site |
+| Personal breach check: password (k-anonymity) | Done | real Pwned Passwords API |
+| Personal breach check: email (HIBP) | Built, off | needs paid `HIBP_API_KEY`; tested against a stand-in only |
+| Desktop app (Electron) + Windows connection agent | Done | real run on the dev PC, revocation checked |
+| ML engine: policy reader (rules), observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
+
+## Test results (last run)
+
+- Backend integration 80/80 · ML engine 7/7 · extension 5/5 · desktop 6/6 · shared 4/4 · `npm audit` 0 vulnerabilities
+- Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
+
+## Open questions for the owner
+
+- AI-based policy reading: no `LLM_API_KEY` set, so policy reading uses keyword rules. Needs a provider choice and key.
+- Email breach check: needs a paid HIBP key if wanted for the demo.
+
+## Known limits
+
+- Tracker list is small and hand-curated; unlisted domains are "unclassified", not safe.
+- Extension sees destinations only, not what was sent; HTTPS contents are never visible.
+- Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed), no installer.
+- Anomaly ranking has no labelled data, so no accuracy figure; needs at least 8 actor-days.
+- No live push (Socket.IO) yet; no automated UI tests.
+
+## How to run
+
+`start.bat` (Docker, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`.
+
+## Change log
+
+| Date | Change |
+| --- | --- |
+| 2026-12-20 | Added this STATUS.md and the rule to keep it updated |
+| 2026-12-20 | Phase 8: ML engine, policy reports, anomaly ranking, AI pages |
+| 2026-12-20 | Phase 7: desktop app and Windows agent, Security Monitoring |
+| 2026-12-20 | Phase 6: browser extension, devices, websites, breach checks |
+| 2026-12-20 | `start.bat`; HIBP check planned (D37) |
+| 2026-12-20 | Phase 5: dashboard |
+| 2026-12-19 and earlier | Phases 0–4: inspection, foundation, consent, discovery/erasure, breach detection |
