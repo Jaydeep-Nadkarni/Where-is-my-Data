@@ -25,6 +25,7 @@ import { createRetentionService } from './modules/retention/retention.service.js
 import { governanceRoutes } from './modules/erasure/governance.routes.js';
 import { createIncidentsService } from './modules/incidents/incidents.service.js';
 import { incidentsRoutes } from './modules/incidents/incidents.routes.js';
+import { createOverviewService, overviewRoutes } from './modules/analytics/overview.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
@@ -81,6 +82,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, consentRoutes({ pool, consentService, auditService: audit, tenantsService, serviceTokens }));
     app.use(API_PREFIX, governanceRoutes({ tenantsService, lineage, erasure, retention }));
     app.use(API_PREFIX, incidentsRoutes({ tenantsService, incidents }));
+    app.use(API_PREFIX, overviewRoutes({ tenantsService, overviewService: createOverviewService({ pool }) }));
     app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService, lineage, erasure, retention, incidents };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware

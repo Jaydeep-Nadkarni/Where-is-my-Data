@@ -190,3 +190,14 @@ describe('lifecycle and drafts', () => {
     await assert.rejects(env.appPool.query('DELETE FROM incident_history'));
   });
 });
+
+describe('overview', () => {
+  test('counts come from the database', async () => {
+    const o = (await owner.c.get(`${base}/overview`)).body;
+    assert.equal(o.integration.registered, 1);
+    assert.equal(o.assets.total, 10);
+    const total = Object.values(o.incidents.by_status).reduce((a, b) => a + b, 0);
+    assert.equal(total, (await owner.c.get(`${base}/incidents?limit=200`)).body.incidents.length);
+    assert.ok(o.events.last_24h > 0);
+  });
+});
