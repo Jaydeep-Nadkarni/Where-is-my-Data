@@ -82,6 +82,8 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 | POST | `/tenants/{id}/incidents/{iid}/transition` | analyst+ (triage), admin+ (decisions) | `{to, note?}`; note required for decisions; 409 on invalid transition |
 | POST | `/tenants/{id}/detection/run` | admin+ | runs the detector now (the worker also runs every 5 s) |
 
+| GET | `/tenants/{id}/overview` | viewer+ | live counts for the dashboard (integration, assets, subjects, consent, erasure, retention, incidents, events by day) |
+
 ### Planned (not implemented)
 
 - Personal telemetry and policy analysis endpoints.

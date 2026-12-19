@@ -1,6 +1,6 @@
 # Where is my Data? — Privacy Intelligence & Governance Platform
 
-CodeBharat 2026, PS 6. Status: Phase 3 (consent with the seed hook, storage registry and lineage, discovery, erasure with signed certificates, retention) complete. See `docs/IMPLEMENTATION_STATUS.md`.
+CodeBharat 2026, PS 6. Status: Phase 5 complete (governance backend, breach detection, dashboard). Dashboard: `npm run dev:dashboard` (port `WIMD_DASHBOARD_PORT`, default 5173, with the backend on 4000). See `docs/IMPLEMENTATION_STATUS.md`.
 
 ## Layout
 

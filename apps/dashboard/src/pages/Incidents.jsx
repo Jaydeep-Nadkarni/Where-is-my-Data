@@ -26,7 +26,7 @@ function List() {
         {list.loading && !list.data ? <Loading /> : (
           <Table rows={list.data?.incidents} onRow={(i) => nav(i.id)} empty="No incidents detected." columns={[
             { key: 'severity', label: 'Severity', render: (i) => <Badge tone={statusTone(i.severity)}>{i.severity}</Badge> },
-            { key: 'title', label: 'Incident' },
+            { key: 'title', label: 'Incident', render: (i) => <span className="block min-w-56 font-medium text-zinc-200">{i.title}</span> },
             { key: 'status', label: 'Status', render: (i) => <span className="flex gap-1"><Badge tone={statusTone(i.status)}>{i.status}</Badge>{stateBadge(i.status)}</span> },
             { key: 'actor_id', label: 'Actor', render: (i) => <span className="flex gap-1">{i.actor_id}{!i.actor_verified && <Evidence.Unverified />}</span> },
             { key: 'affected_subjects', label: 'People', render: (i) => `${i.affected_subjects}${i.affected_status === 'partial' ? ' (partial)' : ''}` },

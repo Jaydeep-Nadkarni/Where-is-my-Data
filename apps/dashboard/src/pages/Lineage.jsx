@@ -19,7 +19,8 @@ export default function Lineage() {
   const { nodes, edges } = useMemo(() => {
     if (!lin.data) return { nodes: [], edges: [] };
     const rows = {};
-    const nodes = lin.data.nodes.map((n) => {
+    const ordered = [...lin.data.nodes].sort((a, b) => (a.key === 'sqlite.users' ? -1 : b.key === 'sqlite.users' ? 1 : 0));
+    const nodes = ordered.map((n) => {
       const col = COLUMN[n.storage_type] ?? 1;
       rows[col] = (rows[col] ?? 0) + 1;
       const hits = found?.assets?.[n.key]?.found;
@@ -44,7 +45,7 @@ export default function Lineage() {
       <Card title="Lineage" right={<form onSubmit={discover} className="flex gap-2"><Input aria-label="Subject reference" value={ref} onChange={(e) => setRef(e.target.value)} className="w-40" /><Button icon={Search} type="submit">Discover subject</Button></form>}>
         <ErrorBox error={error} />
         {lin.loading ? <Loading /> : nodes.length ? (
-          <div className="h-[460px] rounded border border-zinc-800"><ReactFlow nodes={nodes} edges={edges} fitView colorMode="dark" proOptions={{ hideAttribution: true }}><Background color="#27272a" /><Controls /></ReactFlow></div>
+          <div className="h-[460px] rounded border border-zinc-800"><ReactFlow nodes={nodes} edges={edges} fitView proOptions={{ hideAttribution: true }}><Background color="#27272a" /><Controls /></ReactFlow></div>
         ) : <Empty>No storage registered. Register the seed app in Settings.</Empty>}
         {found && (
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
