@@ -35,3 +35,7 @@ Extension: observe request destinations, first/third party, tracker classificati
 - No legal-compliance claims. All legal/privacy output is guidance.
 - No claim of payload visibility for encrypted traffic.
 - Synthetic data only.
+
+## Added by user decision (2026-12-20)
+
+- Personal mode: check whether the user's email appears in publicly known breaches (Have I Been Pwned) and whether a password appears in Pwned Passwords (k-anonymity). Opt-in per lookup; results are third-party reports, not verified by the platform. Planned for Phase 6 (D37).
