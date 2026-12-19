@@ -1,10 +1,10 @@
 # Where is my Data? — Privacy Intelligence & Governance Platform
 
-CodeBharat 2026, PS 6. Status: Phase 2 (core backend: auth, tenants, roles, audit chain, event ingest) complete. See `docs/IMPLEMENTATION_STATUS.md`.
+CodeBharat 2026, PS 6. Status: Phase 3 (consent with the seed hook, storage registry and lineage, discovery, erasure with signed certificates, retention) complete. See `docs/IMPLEMENTATION_STATUS.md`.
 
 ## Layout
 
-- `seed_app/` — supplied competition seed app (unchanged). Run: `cd seed_app && python app.py` → http://localhost:8000. **Do not run `seed.py`; it deletes and rebuilds the data.**
+- `seed_app/` — supplied competition seed app. Data unchanged; `app.py` has the consent hook (decision D2), which is off unless `WIMD_ENABLED=1`. Run: `cd seed_app && python app.py` → http://localhost:8000. With the hook: also set `WIMD_BACKEND_URL` and `WIMD_SERVICE_TOKEN`. **Do not run `seed.py`; it deletes and rebuilds the data.**
 - `backend/` — Node/Express API: auth, tenants/roles, tamper-evident audit log, event ingest. Endpoints in `docs/API_SPECIFICATION.md`.
 - `packages/schemas/` — shared validation schemas.
 - `docs/` — requirements, architecture, database, API, security, AI/ML, roadmap, status, decisions.

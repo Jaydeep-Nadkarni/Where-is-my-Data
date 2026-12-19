@@ -1,6 +1,6 @@
 # Where is my Data? — Implementation Status
 
-Last updated: 2026-12-20 (end of Phase 2)
+Last updated: 2026-12-20 (end of Phase 3)
 
 ## Completed and tested
 
@@ -17,15 +17,25 @@ Last updated: 2026-12-20 (end of Phase 2)
 | Tamper-evident audit: per-tenant + system hash chains, append-only, Ed25519 checkpoints, verify endpoint | `backend/src/modules/audit/` | unit + integration (tampering simulated as DB superuser) |
 | Service tokens and event ingest (shared envelope, idempotent, source-bound, tenant-scoped) | `backend/src/modules/service-tokens/`, `modules/events/` | integration |
 | Live end-to-end run on dev DB: register → login → tenant → token → ingest → checkpoint → verify (`valid: true`) | — | run 2026-12-20; no passwords or tokens in the server log |
+| Migration 0003: subjects, consent, storage registry, lineage, erasure, certificates, retention, notifications, RLS | `backend/migrations/0003_governance.sql` | integration; applied to dev DB |
+| Consent: purposes, per-field grant/withdraw (same call), notice versions, hash-chained history, decisions log, server-side check | `backend/src/modules/consent/` | integration (`consent.test.js`) |
+| Seed hook (D2, default): fail-closed consent check before marketing send; access/export telemetry with local spool | `seed_app/wimd_hook.py`, `seed_app/app.py` | mandatory test run on the real Python seed app |
+| Storage registry (10 assets) and lineage (10 edges), single-tenant binding | `backend/src/adapters/seed/manifest.js`, `modules/lineage/` | integration |
+| Discovery across SQLite, logs, analytics JSON, export, cache, backup; strong vs uncertain matches | `backend/src/adapters/seed/seedAdapter.js` | integration (user_402: 25 locations) |
+| Erasure: request → identity → plan (legal hold, dependencies) → execute → verify → signed certificate; retry-safe, locked, partial failures recorded | `backend/src/modules/erasure/` | integration (`erasure.test.js`) |
+| Retention: schedules, simulated advance notice, expiry through the erasure workflow, legal hold | `backend/src/modules/retention/` | integration |
 
 ## Test results (2026-12-20)
 
-- `npm test`: backend 23/23, schemas 5/5 pass.
-- `npm run test:integration`: 26/26 pass (real Postgres as `wimd_app`, real Redis DB 15). Covers: registration validation and duplicates; generic login errors; cookie flags; hashed session storage; missing, forged, logged-out, idle and expired sessions; CSRF and Origin; login rate limit; non-member 404s; role hierarchy and last-owner rule; personal-tenant restrictions; RLS read and write isolation; `wimd_app` cannot UPDATE/DELETE/TRUNCATE the audit log; 25 concurrent audit appends; detection of modified content, deleted middle entry, deleted tail with rewritten head, forged checkpoint; service-token lifecycle and ingest; Redis outage returns 503.
+- Phase 3 run (2026-12-20): `npm test` backend 27/27, schemas 5/5; `npm run test:integration` **50/50** (infra 7, phase2 19, consent 8, erasure 16); `npm audit` 0 vulnerabilities; `npm run seed:verify` pristine 20/20 match, working copy differs only in `app.py` (the hook, by design).
+- Mandatory tests now covered: consent grant → permitted send → withdraw → blocked → audit (on the real seed app); 6 discovery across storage layers; 7 erasure/anonymisation; 8 order business fields preserved; 9 referential integrity; 10 per-storage verification; 11 signed certificate. Also: legal hold, uncertain matches untouched, partial failure and retry, concurrent execute, concurrent file write, retention notice then erasure.
+- Phase 2 run: `npm test`: backend 23/23, schemas 5/5 pass.
+- `npm run test:integration` (Phase 2): 26/26 pass (real Postgres as `wimd_app`, real Redis DB 15). Covers: registration validation and duplicates; generic login errors; cookie flags; hashed session storage; missing, forged, logged-out, idle and expired sessions; CSRF and Origin; login rate limit; non-member 404s; role hierarchy and last-owner rule; personal-tenant restrictions; RLS read and write isolation; `wimd_app` cannot UPDATE/DELETE/TRUNCATE the audit log; 25 concurrent audit appends; detection of modified content, deleted middle entry, deleted tail with rewritten head, forged checkpoint; service-token lifecycle and ingest; Redis outage returns 503.
 
 ## Not done yet
 
-- Seed hook, consent, data discovery, erasure, retention (Phase 3; decisions D2 and D7 still open).
+- Erasure has not been run against the real `seed_app/` data (only scratch copies). Running it there changes that data and needs your go-ahead.
+- Real identity verification (OTP), real notice delivery, scheduled retention runs.
 - BullMQ workers and Socket.IO (Phase 4).
 - Device enrolment and revocation (Phases 6–7), Nginx config, dashboard, extension, desktop, ML engine.
 - Password reset, email verification, MFA, account disable endpoint (`status` column exists, no API yet).
@@ -33,15 +43,19 @@ Last updated: 2026-12-20 (end of Phase 2)
 
 ## Known limitations
 
+- `seed_app/app.py` now differs from the supplied baseline (hook calls and `SEED_PORT`/`SEED_HOST`). With `WIMD_ENABLED` unset it behaves as supplied. The pristine copy is untouched.
+- `node:sqlite` is experimental in Node 22 and prints a warning at startup.
+- The seed's read and export endpoints remain unauthenticated (supplied behaviour); they are observed, not blocked.
+- Erasure runs synchronously inside the API request; fine for the seed's size, a job queue is planned.
+
 - The backend logs in as the schema owner and switches to `wimd_app`; production should use a separate login role.
 - Registration reveals whether an email is already registered (409); rate limited per IP.
 - Local `.env` uses `POSTGRES_PORT=5433` because 5432 is taken by another project on the dev machine.
 - The dev database contains one demo account (`demo.owner@example.test`) and a demo enterprise tenant from the live run.
 
-## Next tasks (Phase 3, awaiting go-ahead and decisions D2, D7)
+## Next tasks (Phase 4: breach and security intelligence)
 
-1. Consent tables (records + append-only hash-chained events) and API, field- and purpose-specific.
-2. `wimd_hook.py` and the hook call in `app.py`; `/internal/consent/check` (fail closed).
-3. Mandatory test: grant → marketing send OK → withdraw → blocked → audit shows both events.
-4. Storage registry and seed discovery adapter; dry-run discovery of user_402.
-5. Erasure workflow, verification and signed certificate; retention schedules.
+1. Outbox worker (BullMQ) consuming seed telemetry (`seed.admin_export`, `seed.user_read`).
+2. Rules for bulk export, unusual access volume and sensitive-field access; incident lifecycle with human confirmation.
+3. Affected-subject and affected-field calculation from event record ids; regulator and alert drafts.
+4. Scheduled retention runs and audit checkpoints.
