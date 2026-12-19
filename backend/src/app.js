@@ -21,9 +21,9 @@ import { createEventsService, eventsRoutes } from './modules/events/events.js';
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
 
-// deps: { config, pool, redis, logger, signer?, passwordParams?, mountExtraRoutes? }
+// deps: { config, pool, redis, logger, signer?, passwordParams?, rateLimits?, mountExtraRoutes? }
 // When signer is absent only the health module is mounted (used by infrastructure-level tests).
-export function createApp({ config, pool, redis, logger, signer, passwordParams, mountExtraRoutes }) {
+export function createApp({ config, pool, redis, logger, signer, passwordParams, rateLimits, mountExtraRoutes }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false); // set explicitly when deployed behind Nginx
@@ -58,7 +58,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     const rateLimiter = createRateLimiter(redis);
 
     app.use(API_PREFIX, loadSession(authService), requireCsrf());
-    app.use(API_PREFIX, authRoutes({ authService, tenantsService, rateLimiter, cookieSecure: config.cookieSecure }));
+    app.use(API_PREFIX, authRoutes({ authService, tenantsService, rateLimiter, cookieSecure: config.cookieSecure, rateLimits }));
     app.use(API_PREFIX, tenantsRoutes({ tenantsService }));
     app.use(API_PREFIX, auditRoutes({ pool, auditService: audit, tenantsService }));
     app.use(API_PREFIX, serviceTokenRoutes({ serviceTokens, tenantsService }));

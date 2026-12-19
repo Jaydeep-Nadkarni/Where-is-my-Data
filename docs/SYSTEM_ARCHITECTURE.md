@@ -1,6 +1,6 @@
 # Where is my Data? — System Architecture
 
-Status: proposed (Phase 0). Nothing below is implemented yet except the seed app.
+Status: Phase 2. Implemented: backend foundation, auth, tenants/RBAC, audit chain, event ingest. Everything else below is proposed.
 
 ## Components
 
@@ -16,7 +16,7 @@ Status: proposed (Phase 0). Nothing below is implemented yet except the seed app
 ## Seed integration (verified facts drive this design; see PHASE0_INSPECTION_REPORT.md)
 
 - The seed stays independently runnable with `python app.py`. With `WIMD_ENABLED` unset it behaves exactly as originally.
-- **Enforcement**: a stdlib-only `wimd_hook.py` is called inside `app.py` before marketing send. It calls `POST /internal/v1/consent/check` with a service token. Any error or timeout returns "deny" (fail-closed). No consent caching, so withdrawal applies to the very next request.
+- **Enforcement**: a stdlib-only `wimd_hook.py` is called inside `app.py` before marketing send. It calls `POST /api/v1/internal/consent/check` (planned) with a service token. Any error or timeout returns "deny" (fail-closed). No consent caching, so withdrawal applies to the very next request.
 - **Telemetry**: the same hook posts access/export events (endpoint, actor, table, row ids, columns, row count). If the backend is unreachable, events go to an append-only spool file and are replayed.
 - **Discovery/erasure**: the backend seed adapter operates on files directly, guided by the storage registry. Each storage adapter implements `discover(subject)`, `plan(subject)`, `execute(plan)`, `verify(subject)`.
 - **Isolation**: in Docker the seed listens only on an internal network reachable by the backend/gateway.
@@ -27,7 +27,7 @@ auth, tenants, devices, consent, audit, lineage (storage registry + discovery), 
 
 ## Event pipeline
 
-All producers (seed hook, extension, desktop agent, internal services) emit a common envelope `{event_id, tenant_id, source, type, occurred_at, actor, payload, evidence_level}`. Ingest validates, writes to PostgreSQL, enqueues BullMQ jobs (detection rules, anomaly scoring), and broadcasts summaries via Socket.IO.
+All producers (seed hook, extension, desktop agent, internal services) emit the shared envelope `{event_id, source, type, occurred_at, actor{type,id,verified}, evidence_level?, payload}` (`packages/schemas`). The tenant comes from the service token, never from the payload. **Implemented (Phase 2):** `POST /api/v1/internal/events` validates and stores events idempotently in `ingested_events`, which acts as an outbox (`processed_at IS NULL`). **Planned (Phase 4):** BullMQ workers read the outbox for detection rules and anomaly scoring, and Socket.IO broadcasts summaries.
 
 ## Authority boundaries
 

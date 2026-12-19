@@ -13,7 +13,8 @@ import { testConfig } from '../helpers.js';
 
 loadDotEnv();
 export const TEST_DB_URL = process.env.TEST_DATABASE_URL;
-export const REDIS_URL = process.env.REDIS_URL;
+// Tests use Redis logical DB 15 so rate-limit counters never touch the development DB.
+export const REDIS_URL = process.env.REDIS_URL && Object.assign(new URL(process.env.REDIS_URL), { pathname: '/15' }).toString();
 if (!TEST_DB_URL || !REDIS_URL) throw new Error('TEST_DATABASE_URL and REDIS_URL must be set (see .env.example)');
 const dbName = new URL(TEST_DB_URL).pathname.slice(1);
 if (!/^[a-z0-9_]*test[a-z0-9_]*$/.test(dbName)) throw new Error(`Refusing to reset "${dbName}": test database name must contain "test"`);
@@ -36,13 +37,14 @@ export async function bootstrap({ redisUrl = REDIS_URL } = {}) {
   const redis = createRedis(redisUrl);
   if (redisUrl === REDIS_URL) {
     await redis.connect();
-    const keys = await redis.keys('wimd:rl:*');
-    if (keys.length) await redis.del(...keys);
+    await redis.flushdb(); // DB 15 is reserved for tests
   }
   const { privateKey } = generateKeyPairSync('ed25519');
   const signer = loadSigner(privateKey.export({ type: 'pkcs8', format: 'pem' }));
   const app = createApp({
     config: testConfig(), pool: appPool, redis, logger: createLogger({ level: 'silent' }), signer, passwordParams: FAST_PASSWORD_PARAMS,
+    // Tests register many users from one IP; per-IP limits are raised, the per-email login limit stays real.
+    rateLimits: { registerPerIp: { limit: 1000, windowMs: 60_000 }, loginPerIp: { limit: 1000, windowMs: 60_000 } },
   });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const url = `http://127.0.0.1:${server.address().port}`;
