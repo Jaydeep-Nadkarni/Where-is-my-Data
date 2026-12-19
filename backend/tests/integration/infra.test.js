@@ -36,10 +36,10 @@ after(async () => { await pool?.end(); redis?.disconnect(); });
 
 test('migrations apply once, then report up to date', async () => {
   const first = await migrateUp(pool);
-  assert.deepEqual(first, ['0001_foundation.sql']);
+  assert.deepEqual(first, ['0001_foundation.sql', '0002_identity_tenancy_audit.sql']);
   assert.deepEqual(await migrateUp(pool), []);
   const s = await status(pool);
-  assert.equal(s.applied.length, 1);
+  assert.equal(s.applied.length, 2);
   assert.equal(s.pending.length, 0);
   const { rows } = await pool.query("SELECT extname FROM pg_extension WHERE extname IN ('pgcrypto','citext') ORDER BY 1");
   assert.deepEqual(rows.map((r) => r.extname), ['citext', 'pgcrypto']);
@@ -49,9 +49,9 @@ test('concurrent runners do not double-apply (advisory lock)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wimd-mig-'));
   try {
     cpSync(MIGRATIONS_DIR, dir, { recursive: true });
-    writeFileSync(join(dir, '0002_probe.sql'), 'CREATE TABLE lock_probe (id int); SELECT pg_sleep(0.3);');
+    writeFileSync(join(dir, '9001_probe.sql'), 'CREATE TABLE lock_probe (id int); SELECT pg_sleep(0.3);');
     const results = await Promise.all([migrateUp(pool, { dir }), migrateUp(pool, { dir })]);
-    assert.equal(results.flat().filter((f) => f === '0002_probe.sql').length, 1);
+    assert.equal(results.flat().filter((f) => f === '9001_probe.sql').length, 1);
   } finally { rmSync(dir, { recursive: true }); }
 });
 
@@ -59,7 +59,7 @@ test('an edited, already-applied migration is refused', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wimd-mig-'));
   try {
     cpSync(MIGRATIONS_DIR, dir, { recursive: true });
-    writeFileSync(join(dir, '0002_probe.sql'), 'CREATE TABLE lock_probe (id int, sneaky text);');
+    writeFileSync(join(dir, '9001_probe.sql'), 'CREATE TABLE lock_probe (id int, sneaky text);');
     await assert.rejects(migrateUp(pool, { dir }), /modified after being applied/);
   } finally { rmSync(dir, { recursive: true }); }
 });
@@ -68,10 +68,10 @@ test('a failing migration rolls back completely', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wimd-mig-'));
   try {
     cpSync(MIGRATIONS_DIR, dir, { recursive: true });
-    writeFileSync(join(dir, '0002_probe.sql'), 'CREATE TABLE lock_probe (id int); SELECT pg_sleep(0.3);');
-    writeFileSync(join(dir, '0003_broken.sql'), 'CREATE TABLE half_done (id int); SELECT * FROM does_not_exist;');
-    await assert.rejects(migrateUp(pool, { dir }), /0003_broken.sql failed/);
-    const { rows } = await pool.query("SELECT to_regclass('half_done') AS t, (SELECT count(*) FROM schema_migrations WHERE version='0003')::int AS n");
+    writeFileSync(join(dir, '9001_probe.sql'), 'CREATE TABLE lock_probe (id int); SELECT pg_sleep(0.3);');
+    writeFileSync(join(dir, '9002_broken.sql'), 'CREATE TABLE half_done (id int); SELECT * FROM does_not_exist;');
+    await assert.rejects(migrateUp(pool, { dir }), /9002_broken.sql failed/);
+    const { rows } = await pool.query("SELECT to_regclass('half_done') AS t, (SELECT count(*) FROM schema_migrations WHERE version='9002')::int AS n");
     assert.equal(rows[0].t, null);
     assert.equal(rows[0].n, 0);
   } finally { rmSync(dir, { recursive: true }); }
