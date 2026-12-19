@@ -1,10 +1,14 @@
 import pg from 'pg';
 
 // One pool per process. All queries elsewhere must use parameter placeholders ($1, $2 …), never string building.
-export function createPool(databaseUrl, { max = 10 } = {}) {
+// role: when set (normally 'wimd_app'), every connection switches to that role at startup so that grants and
+// row-level security apply. The migration runner passes no role and runs as the schema owner.
+export function createPool(databaseUrl, { max = 10, role } = {}) {
+  if (role && !/^[a-z_][a-z0-9_]*$/.test(role)) throw new Error('invalid role name');
   const pool = new pg.Pool({
     connectionString: databaseUrl,
     max,
+    ...(role && { options: `-c role=${role}` }),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 3_000,
     statement_timeout: 10_000,

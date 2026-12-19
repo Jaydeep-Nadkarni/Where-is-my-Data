@@ -7,11 +7,23 @@ import { requireJsonBody } from './middleware/jsonOnly.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { createHealthService } from './modules/health/health.service.js';
+import { createAuditService } from './modules/audit/audit.service.js';
+import { auditRoutes } from './modules/audit/audit.routes.js';
+import { createAuthService } from './modules/auth/auth.service.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { loadSession, requireCsrf, checkOrigin } from './modules/auth/auth.middleware.js';
+import { createRateLimiter } from './modules/auth/rateLimit.js';
+import { createTenantsService } from './modules/tenants/tenants.service.js';
+import { tenantsRoutes } from './modules/tenants/tenants.routes.js';
+import { createServiceTokenService, serviceTokenRoutes } from './modules/service-tokens/serviceTokens.js';
+import { createEventsService, eventsRoutes } from './modules/events/events.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
 
-export function createApp({ config, pool, redis, logger, mountExtraRoutes }) {
+// deps: { config, pool, redis, logger, signer?, passwordParams?, mountExtraRoutes? }
+// When signer is absent only the health module is mounted (used by infrastructure-level tests).
+export function createApp({ config, pool, redis, logger, signer, passwordParams, mountExtraRoutes }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false); // set explicitly when deployed behind Nginx
@@ -23,6 +35,7 @@ export function createApp({ config, pool, redis, logger, mountExtraRoutes }) {
     crossOriginResourcePolicy: { policy: 'same-site' },
   }));
   app.use(cors(config.http.corsOrigins));
+  app.use(checkOrigin(config.http.corsOrigins));
   app.use(requireJsonBody());
   app.use(express.json({ limit: JSON_BODY_LIMIT, strict: true }));
   app.use((req, res, next) => {
@@ -35,7 +48,23 @@ export function createApp({ config, pool, redis, logger, mountExtraRoutes }) {
   });
 
   app.use(API_PREFIX, healthRoutes(createHealthService({ pool, redis })));
-  // Domain modules (auth, tenants, consent, …) are mounted here from Phase 2 onwards.
+
+  if (signer) {
+    const audit = createAuditService({ signer });
+    const tenantsService = createTenantsService({ pool, audit });
+    const authService = createAuthService({ pool, audit, tenants: tenantsService, passwordParams });
+    const serviceTokens = createServiceTokenService({ pool, audit });
+    const eventsService = createEventsService({ pool });
+    const rateLimiter = createRateLimiter(redis);
+
+    app.use(API_PREFIX, loadSession(authService), requireCsrf());
+    app.use(API_PREFIX, authRoutes({ authService, tenantsService, rateLimiter, cookieSecure: config.cookieSecure }));
+    app.use(API_PREFIX, tenantsRoutes({ tenantsService }));
+    app.use(API_PREFIX, auditRoutes({ pool, auditService: audit, tenantsService }));
+    app.use(API_PREFIX, serviceTokenRoutes({ serviceTokens, tenantsService }));
+    app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
+    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService };
+  }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware
 
   app.use(notFoundHandler());

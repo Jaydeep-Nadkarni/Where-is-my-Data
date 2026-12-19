@@ -14,6 +14,8 @@ const Schema = z.object({
   CORS_ORIGINS: z.string().default('').transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean)),
   DATABASE_URL: url(['postgres:', 'postgresql:']),
   REDIS_URL: url(['redis:', 'rediss:']),
+  AUDIT_SIGNING_KEY_PATH: z.string().min(1).default('./keys/audit_ed25519.pem'),
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
 });
 
 export function loadConfig(env = process.env) {
@@ -33,5 +35,8 @@ export function loadConfig(env = process.env) {
     http: Object.freeze({ host: c.BACKEND_HOST, port: c.BACKEND_PORT, corsOrigins: Object.freeze(c.CORS_ORIGINS) }),
     databaseUrl: c.DATABASE_URL,
     redisUrl: c.REDIS_URL,
+    auditSigningKeyPath: c.AUDIT_SIGNING_KEY_PATH,
+    // Secure cookies by default outside development/test; can be forced either way.
+    cookieSecure: c.COOKIE_SECURE ? c.COOKIE_SECURE === 'true' : c.NODE_ENV === 'production',
   });
 }

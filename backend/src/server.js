@@ -1,19 +1,31 @@
-import { loadDotEnv } from './config/env.js';
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { loadDotEnv, REPO_ROOT } from './config/env.js';
 import { loadConfig } from './config/index.js';
 import { createLogger } from './utils/logger.js';
 import { createPool } from './db/pool.js';
 import { createRedis } from './db/redis.js';
+import { loadSigner } from './modules/audit/chain.js';
 import { createApp } from './app.js';
 
 loadDotEnv();
 const config = loadConfig();
 const logger = createLogger({ level: config.logLevel });
-const pool = createPool(config.databaseUrl);
+
+const keyPath = resolve(REPO_ROOT, config.auditSigningKeyPath);
+if (!existsSync(keyPath)) {
+  logger.fatal({ keyPath }, 'audit signing key not found; run: npm run keys:generate -w backend');
+  process.exit(1);
+}
+const signer = loadSigner(readFileSync(keyPath, 'utf8'));
+
+const pool = createPool(config.databaseUrl, { role: 'wimd_app' });
 const redis = createRedis(config.redisUrl);
-const app = createApp({ config, pool, redis, logger });
+redis.connect().catch(() => logger.warn('redis not reachable at startup; auth endpoints will return 503 until it is'));
+const app = createApp({ config, pool, redis, logger, signer });
 
 const server = app.listen(config.http.port, config.http.host, () => {
-  logger.info({ host: config.http.host, port: config.http.port, env: config.env }, 'backend listening');
+  logger.info({ host: config.http.host, port: config.http.port, env: config.env, audit_key_id: signer.keyId }, 'backend listening');
 });
 
 let stopping = false;
