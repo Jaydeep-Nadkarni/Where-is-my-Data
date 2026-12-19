@@ -86,7 +86,7 @@ describe('through the API', () => {
       const u = await newUser(env2.url, 'noml');
       const b = `${API}/tenants/${u.personalTenant.id}`;
       assert.equal((await u.c.post(`${b}/policies`, { url: 'https://shop.test/privacy' })).status, 503);
-      assert.equal((await u.c.get(`${b}/ai/status`)).body.ml_engine_configured, false);
+      const st = (await u.c.get(`${b}/ai/status`)).body; assert.equal(st.ml_engine_configured, false); assert.equal(st.ml_engine_reachable, false);
     } finally { await env2.close(); }
   });
 });

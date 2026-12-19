@@ -20,6 +20,7 @@
     "infra:down": "docker compose down",
     "seed:verify": "node scripts/verify-seed-integrity.js",
     "dev:dashboard": "npm run dev -w @wimd/dashboard",
-    "build:dashboard": "npm run build -w @wimd/dashboard"
+    "build:dashboard": "npm run build -w @wimd/dashboard",
+    "dev:ml": "cd ml-engine && python -m uvicorn wimd_ml.app:app --host 127.0.0.1 --port 8100"
   }
 }

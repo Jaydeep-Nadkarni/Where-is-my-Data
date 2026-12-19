@@ -19,7 +19,7 @@ export default function AiIntelligence() {
       <ErrorBox error={error ?? status.error ?? latest.error} />
       <Card title="Models in use">
         {status.data && <div className="space-y-1 text-sm text-zinc-300">
-          <div>ML engine: {status.data.ml_engine_configured ? <Badge tone="green">connected</Badge> : <Badge tone="amber">not configured (set ML_ENGINE_URL and ML_ENGINE_TOKEN)</Badge>}</div>
+          <div>ML engine: {!status.data.ml_engine_configured ? <Badge tone="amber">not configured (set ML_ENGINE_URL and ML_ENGINE_TOKEN)</Badge> : status.data.ml_engine_reachable ? <Badge tone="green">running</Badge> : <Badge tone="red">not running: start it with start.bat or npm run dev:ml</Badge>}</div>
           <div>Policy reading: rules ({status.data.policy_method}). On a small hand-written test set of 40 sentences it found the right topic with precision 1.0 and recall 0.76. That set was written by the same team, so real-world results will be lower.</div>
           <div>Unusual activity: {status.data.anomaly_model}, unsupervised, with no labelled data, so it has no accuracy figure. It only ranks activity for a person to review.</div>
           <div>Large language model: {status.data.llm ? 'on' : 'not used'}.</div>

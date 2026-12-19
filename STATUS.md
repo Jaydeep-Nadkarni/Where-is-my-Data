@@ -30,6 +30,8 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 - AI-based policy reading: no `LLM_API_KEY` set, so policy reading uses keyword rules. Needs a provider choice and key.
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
+- Item 2 (seeing which personal data sites collect) and DPDPA mapping: plan proposed, awaiting the owner's go-ahead.
+
 ## Known limits
 
 - Tracker list is small and hand-curated; unlisted domains are "unclassified", not safe.
@@ -40,12 +42,13 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## How to run
 
-`start.bat` (Docker, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`.
+`start.bat` (Docker, ML engine on 8100, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`.
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | ML engine: clearer "not running" message, health check on the AI page, `npm run dev:ml`; engine reads its token from `.env` |
 | 2026-12-20 | Added this STATUS.md and the rule to keep it updated |
 | 2026-12-20 | Phase 8: ML engine, policy reports, anomaly ranking, AI pages |
 | 2026-12-20 | Phase 7: desktop app and Windows agent, Security Monitoring |
