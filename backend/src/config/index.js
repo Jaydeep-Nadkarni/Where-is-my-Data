@@ -20,6 +20,8 @@ const Schema = z.object({
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   // Root of the integrated seed app's storage (shop.db, logs/, data/). Unset: discovery and erasure answer 503.
   SEED_APP_DIR: z.string().min(1).optional(),
+  // Have I Been Pwned API key for the personal email breach check (D37). Empty: the check is disabled.
+  HIBP_API_KEY: z.string().optional().transform((v) => (v && v.trim()) || null),
 });
 
 export function loadConfig(env = process.env) {
@@ -43,6 +45,7 @@ export function loadConfig(env = process.env) {
     // Secure cookies by default outside development/test; can be forced either way.
     cookieSecure: c.COOKIE_SECURE ? c.COOKIE_SECURE === 'true' : c.NODE_ENV === 'production',
     // Relative paths are taken from the repository root (where .env lives), not the process cwd.
+    hibpApiKey: c.HIBP_API_KEY,
     seedAppDir: c.SEED_APP_DIR ? (isAbsolute(c.SEED_APP_DIR) ? c.SEED_APP_DIR : resolve(REPO_ROOT, c.SEED_APP_DIR)) : null,
   });
 }

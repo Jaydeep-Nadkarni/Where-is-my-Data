@@ -29,11 +29,18 @@ export function requireCsrf() {
   };
 }
 
+// Paths a browser extension calls without cookies to exchange a one-time code for a device token.
+const TOKEN_EXCHANGE_PATHS = new Set(['/api/v1/devices/enrol']);
+
 // Rejects state-changing browser requests from origins that are not allowlisted.
+// Exempt: cookie-less requests that carry a bearer token or hit a token-exchange path. CSRF needs ambient
+// credentials (cookies); these requests have none, and the extension's origin is a per-install id.
 export function checkOrigin(allowedOrigins) {
   const allowed = new Set(allowedOrigins);
   return (req, _res, next) => {
     const origin = req.get('origin');
+    const cookieless = !req.get('cookie');
+    if (cookieless && (/^Bearer /.test(req.get('authorization') ?? '') || TOKEN_EXCHANGE_PATHS.has(req.path))) return next();
     if (UNSAFE.has(req.method) && origin && !allowed.has(origin)) return next(forbidden('Origin not allowed'));
     next();
   };

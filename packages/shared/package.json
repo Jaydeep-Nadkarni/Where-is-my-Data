@@ -1,0 +1,9 @@
+{
+  "name": "@wimd/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dependency-free logic shared by the backend, dashboard and browser extension (domains, tracker registry)",
+  "type": "module",
+  "exports": { "./domains": "./src/domains.js", "./trackers": "./src/trackers.js" },
+  "scripts": { "test": "node --test \"test/**/*.test.js\"" }
+}
