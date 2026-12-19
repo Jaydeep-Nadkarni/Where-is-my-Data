@@ -5,7 +5,7 @@ Priority: get the enterprise governance slice working end to end on the seed (it
 | Phase | Deliverable | Exit test |
 |---|---|---|
 | 0 Inspection | This documentation | Done (see PHASE0_INSPECTION_REPORT.md) |
-| 1 Foundation | git, pristine seed copy, Docker Compose (Postgres 16, Redis 7), backend skeleton, migration runner, `.env.example` | `npm test` green; health check reads DB and Redis |
+| 1 Foundation | git, pristine seed copy, Docker Compose (Postgres 16, Redis 7), backend skeleton, migration runner, `.env.example` | Done 2026-12-20 (see IMPLEMENTATION_STATUS.md) |
 | 2 Core backend | auth, tenants, RBAC, audit chain, event ingest | auth bypass and tenant-isolation tests |
 | 3 Governance | consent + seed hook; storage registry; discovery; erasure; retention; certificates | Mandatory tests 1–11 |
 | 4 Breach | export/access events, rules, incidents, impact analysis, drafts | Mandatory tests 12–15 |
