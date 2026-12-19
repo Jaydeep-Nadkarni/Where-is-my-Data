@@ -9,10 +9,10 @@ import { AppError } from '../../utils/errors.js';
 const ACTION_RE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 
 export function createAuditService({ signer, now = () => new Date() }) {
-  async function append(client, { tenantId = null, actor, action, target = {}, details = {} }) {
+  async function append(client, { tenantId = null, chainKind = 'tenant', actor, action, target = {}, details = {} }) {
     if (!ACTION_RE.test(action)) throw new Error(`invalid audit action "${action}"`);
     if (!actor?.type) throw new Error('audit actor required');
-    const chain = repo.chainFor(tenantId);
+    const chain = repo.chainFor(tenantId, chainKind);
     const head = await repo.lockHead(client, chain, tenantId);
     const e = {
       chain,
@@ -32,8 +32,8 @@ export function createAuditService({ signer, now = () => new Date() }) {
     return { seq: e.seq, hash: e.hash };
   }
 
-  async function verify(client, tenantId = null) {
-    const chain = repo.chainFor(tenantId);
+  async function verify(client, tenantId = null, chainKind = 'tenant') {
+    const chain = repo.chainFor(tenantId, chainKind);
     const rows = [];
     for await (const r of repo.iterateEvents(client, chain)) rows.push(r);
     const result = verifyRows(chain, rows);
@@ -68,8 +68,8 @@ export function createAuditService({ signer, now = () => new Date() }) {
     };
   }
 
-  async function createCheckpoint(client, tenantId = null) {
-    const chain = repo.chainFor(tenantId);
+  async function createCheckpoint(client, tenantId = null, chainKind = 'tenant') {
+    const chain = repo.chainFor(tenantId, chainKind);
     const head = await repo.lockHead(client, chain, tenantId);
     if (head.seq === 0) throw new AppError(409, 'empty_chain', 'Nothing to checkpoint yet');
     const existing = await repo.findCheckpoint(client, chain, head.seq);
@@ -83,7 +83,7 @@ export function createAuditService({ signer, now = () => new Date() }) {
     append,
     verify,
     createCheckpoint,
-    list: (client, tenantId, opts) => repo.listEvents(client, repo.chainFor(tenantId), opts),
-    listCheckpoints: (client, tenantId) => repo.listCheckpoints(client, repo.chainFor(tenantId)),
+    list: (client, tenantId, opts, chainKind = 'tenant') => repo.listEvents(client, repo.chainFor(tenantId, chainKind), opts),
+    listCheckpoints: (client, tenantId, chainKind = 'tenant') => repo.listCheckpoints(client, repo.chainFor(tenantId, chainKind)),
   };
 }

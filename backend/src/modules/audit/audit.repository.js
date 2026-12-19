@@ -2,7 +2,14 @@
 // right RLS context (withTenant / withSystem).
 import { GENESIS_HASH } from './chain.js';
 
-export const chainFor = (tenantId) => (tenantId ? `tenant:${tenantId}` : 'system');
+// Chains: 'system' (identity events), 'tenant:<id>' (tenant governance actions),
+// 'consent:<id>' (consent grants and withdrawals, kept separate so they can be verified and exported on their own).
+export const CHAIN_KINDS = Object.freeze(['tenant', 'consent']);
+export function chainFor(tenantId, kind = 'tenant') {
+  if (!tenantId) return 'system';
+  if (!CHAIN_KINDS.includes(kind)) throw new Error(`unknown chain kind ${kind}`);
+  return `${kind}:${tenantId}`;
+}
 
 export async function lockHead(client, chain, tenantId) {
   await client.query(
@@ -40,10 +47,10 @@ export async function* iterateEvents(client, chain, batch = 1000) {
   }
 }
 
-export async function listEvents(client, chain, { afterSeq = 0, limit = 50 }) {
+export async function listEvents(client, chain, { afterSeq = 0, limit = 50, targetId = null }) {
   const { rows } = await client.query(
     `SELECT id, seq, occurred_at, actor_type, actor_id, action, target_type, target_id, details, hash
-     FROM audit_events WHERE chain = $1 AND seq > $2 ORDER BY seq LIMIT $3`, [chain, afterSeq, limit],
+     FROM audit_events WHERE chain = $1 AND seq > $2 AND ($4::text IS NULL OR target_id = $4) ORDER BY seq LIMIT $3`, [chain, afterSeq, limit, targetId],
   );
   return rows.map((r) => ({ ...r, seq: Number(r.seq) }));
 }
