@@ -23,6 +23,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Data Lineage → Seed customers: pick any of the 500 customers and see a graph of where their data is stored, how it was copied between places, and which staff read or exported it (D56) | Done | integration tests; build passes; not yet viewed in the browser on your account |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
 | Dashboard (all 12 sections) | Done | clicked through against the live backend |
+| World map shows India per the Government of India's official boundaries: all of Jammu & Kashmir and Ladakh (incl. PoK, Gilgit-Baltistan, Aksai Chin, Shaksgam), Arunachal Pradesh, Andaman & Nicobar and Lakshadweep (D63) | Done | points checked inside India by script; South Asia rendered and checked by eye |
 | Batch 3 (D62): per-app privacy score, world map of destination countries, idle-time watcher and first-time tracker notifications in the desktop app; third-party cookie list, tracking before cookie consent, opt-out links and safety history per website; retention scan, unused-data report and staff activity baseline on Seed Data; Alerts page (notification centre, checked every minute) with settings; signed PDF evidence reports for incidents and customers | Done | 6 new integration tests, 2 extension tests, 1 desktop test; dashboard builds; screens not yet viewed in the browser (pane is signed out) |
 | Batch 2 (D61): tracking reach ('Who follows you around' on Websites); fingerprinting detector in the extension (canvas, WebGL, audio, fonts; technique and script site only); leak blast-radius simulator and sensitive-data finder on Seed Data; 'Download my data' in the customer panel | Done | 5 new integration tests + 1 extension test; detector checked in a real browser on a test page (all 4 techniques caught) |
 | AI batch 1 (D60): AI Assistant page with 'Ask your data' (fixed read-only lookups, cited sources, no customer names sent to the LLM), weekly digest, fix-first list (rule-ranked, optional AI tips); incident explainer; policy TL;DR, red flags and says-vs-does; optional AI wording for simulated breach notices | Done | 7 new integration tests with a stubbed Groq; live run against Groq: cited answer in 1.7 s, prompt-injection question refused, digest written |
@@ -51,7 +52,6 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 - All 25 planned features built (D60-D62). Reload the extension (version 0.4.0) and reinstall the desktop app to get the new parts.
 
-- India on the world map: the current map data shows the international (de facto) Kashmir line. Waiting for the owner's yes to download Natural Earth's India point-of-view file and use it.
 
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
@@ -82,6 +82,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | World map now draws India with the Government of India's official boundaries (Natural Earth India point of view, D63) |
 | 2026-12-20 | Batch 3: last 13 features: app privacy score, world map, idle watcher, tracker alerts, cookies, consent timing, opt-outs, safety history, retention scan, unused-data report, staff baseline, alerts centre, signed PDF reports (D62, migrations 0015-0017) |
 | 2026-12-20 | Batch 2: tracking reach, fingerprinting detector, leak simulator, sensitive-data finder, download my data (D61) |
 | 2026-12-20 | AI batch 1: assistant, digest, fix-first, incident explainer, policy insights, AI notice wording (D60) |
