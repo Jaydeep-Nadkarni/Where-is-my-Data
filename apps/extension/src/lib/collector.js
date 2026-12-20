@@ -2,6 +2,7 @@
 // Input: hostnames only. Output: rows matching POST /api/v1/device/connections. Bounded in memory.
 import { hostOf, registrableDomain } from './domains.js';
 import { classifyHost } from './trackers.js';
+import { scoreSite } from './safety.js';
 
 export const MAX_KEYS = 5000;
 const TYPES = new Set(['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'webtransport', 'webbundle', 'other']);
@@ -14,7 +15,8 @@ export function observe(details, { pageUrlForTab, backendHost }) {
   if (!requestHost || requestHost === backendHost) return null;
   const pageHost = details.type === 'main_frame' ? requestHost : hostOf(pageUrlForTab(details.tabId) ?? details.initiator ?? '');
   if (!pageHost) return null;
-  return { pageHost, requestHost, type: TYPES.has(details.type) ? details.type : 'other', at: new Date(details.timeStamp ?? Date.now()) };
+  const insecure = details.type === 'main_frame' && /^http:/i.test(details.url);
+  return { pageHost, requestHost, type: TYPES.has(details.type) ? details.type : 'other', at: new Date(details.timeStamp ?? Date.now()), insecure };
 }
 
 export function createAggregator() {
@@ -26,9 +28,9 @@ export function createAggregator() {
       const key = `${day}|${o.pageHost}|${o.requestHost}|${o.type}`;
       const iso = o.at.toISOString();
       const r = rows.get(key);
-      if (r) { r.count += 1; if (iso > r.last_seen) r.last_seen = iso; if (iso < r.first_seen) r.first_seen = iso; return; }
+      if (r) { r.count += 1; if (iso > r.last_seen) r.last_seen = iso; if (iso < r.first_seen) r.first_seen = iso; if (o.insecure) r.insecure = true; return; }
       if (rows.size >= MAX_KEYS) { dropped += 1; return; }
-      rows.set(key, { day, page_host: o.pageHost, request_host: o.requestHost, request_type: o.type, count: 1, first_seen: iso, last_seen: iso });
+      rows.set(key, { day, page_host: o.pageHost, request_host: o.requestHost, request_type: o.type, count: 1, first_seen: iso, last_seen: iso, ...(o.insecure ? { insecure: true } : {}) });
     },
     // Takes up to `max` rows out; the caller puts them back with restore() if the upload fails.
     take(max = 500) { const out = []; for (const [k, v] of rows) { if (out.length >= max) break; out.push(v); rows.delete(k); } return out; },
@@ -66,4 +68,33 @@ export function findPolicyLinks() {
     if (out.length >= 5) break;
   }
   return [...new Set(out)];
+}
+
+// Safety score for one tab, from its summary plus what the page and form check observed.
+export function tabSafety(summary, { insecure = false, formKinds = [], formInsecure = false } = {}) {
+  return scoreSite({
+    insecure, formInsecure, formKinds,
+    thirdParties: summary?.third_party ?? 0,
+    trackers: (summary?.destinations ?? []).filter((d) => d.tracker).map((d) => d.tracker),
+  });
+}
+
+// Form submissions waiting for upload, aggregated per day, page, destination and set of kinds. Kinds only.
+export function createFormAggregator(max = 1000) {
+  let rows = new Map();
+  return {
+    add({ day, pageHost, actionHost, kinds, secure, trackers }) {
+      const key = `${day}|${pageHost}|${actionHost}|${kinds.join(',')}`;
+      const r = rows.get(key);
+      const iso = new Date().toISOString();
+      if (r) { r.count += 1; r.last_seen = iso; r.trackers_present = [...new Set([...r.trackers_present, ...trackers])].slice(0, 30); if (!secure) r.secure = false; return; }
+      if (rows.size >= max) return;
+      rows.set(key, { day, page_host: pageHost, action_host: actionHost, kinds, secure, trackers_present: trackers.slice(0, 30), count: 1, first_seen: iso, last_seen: iso });
+    },
+    take(n = 200) { const out = []; for (const [k, v] of rows) { if (out.length >= n) break; out.push(v); rows.delete(k); } return out; },
+    restore(list) { for (const r of list ?? []) rows.set(`${r.day}|${r.page_host}|${r.action_host}|${r.kinds.join(',')}`, r); },
+    clear() { rows = new Map(); },
+    get size() { return rows.size; },
+    toJSON() { return [...rows.values()]; },
+  };
 }

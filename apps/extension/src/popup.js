@@ -15,6 +15,15 @@ async function render() {
   const s = tab?.id !== undefined ? await send({ cmd: 'tabSummary', tabId: tab.id }) : null;
   if (!s) return;
   $('site').textContent = s.page ?? '-';
+  if (s.safety) {
+    $('safety').hidden = false;
+    $('score').textContent = s.safety.score;
+    $('score').className = `score ${s.safety.level}`;
+    $('level').textContent = { good: 'looks fine', caution: 'be careful', risky: 'risky' }[s.safety.level];
+    $('level').className = `badge ${s.safety.level === 'good' ? 'ok' : s.safety.level === 'risky' ? 'bad' : 'tracker'}`;
+    $('reasons').replaceChildren(...(s.safety.deductions.length ? s.safety.deductions.map((d) => el('li', {}, el('span', { className: 'pts', textContent: `-${d.points}` }), ' ', d.reason)) : [el('li', { className: 'muted', textContent: 'No risks observed on this page.' })]));
+    $('kinds').textContent = s.form_kinds?.length ? `You entered here: ${s.form_kinds.join(', ')} (kinds only, values are never stored).` : '';
+  }
   $('n-dest').textContent = s.destinations.length; $('n-third').textContent = s.third_party; $('n-track').textContent = s.trackers;
   $('list').replaceChildren(...s.destinations.slice(0, 40).map((d) => el('li', {},
     el('div', { className: 'row' }, el('span', { textContent: d.site }), el('span', { className: 'muted small', textContent: `${d.count} req` })),

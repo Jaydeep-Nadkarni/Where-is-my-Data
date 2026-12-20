@@ -2,8 +2,15 @@
   "name": "@wimd/shared",
   "version": "0.1.0",
   "private": true,
-  "description": "Dependency-free logic shared by the backend, dashboard and browser extension (domains, tracker registry)",
+  "description": "Dependency-free logic shared by the backend, dashboard and browser extension (domains, tracker registry, safety score, form-field kinds)",
   "type": "module",
-  "exports": { "./domains": "./src/domains.js", "./trackers": "./src/trackers.js" },
-  "scripts": { "test": "node --test \"test/**/*.test.js\"" }
+  "exports": {
+    "./domains": "./src/domains.js",
+    "./trackers": "./src/trackers.js",
+    "./safety": "./src/safety.js",
+    "./forms": "./src/forms.js"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
 }

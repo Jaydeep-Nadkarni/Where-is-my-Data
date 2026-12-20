@@ -7,6 +7,39 @@ import { requireAuth } from '../auth/auth.middleware.js';
 import { tenantContext, requirePermission } from '../tenants/tenant.middleware.js';
 import { withTenant } from '../../db/context.js';
 import { REGISTRY_VERSION } from '@wimd/shared/trackers';
+import { scoreSite, SAFETY_VERSION } from '@wimd/shared/safety';
+
+// Per-site inputs for the safety score: trackers (category + company), third-party count, http pages, form kinds.
+async function siteSignals(c, tenantId, since, pageSite = null) {
+  const conn = (await c.query(
+    `SELECT page_site, count(DISTINCT request_site) FILTER (WHERE third_party)::int AS third_parties, bool_or(insecure) AS insecure,
+            COALESCE(jsonb_agg(DISTINCT jsonb_build_object('category', tracker_category, 'entity', tracker_entity, 'site', request_site))
+              FILTER (WHERE tracker_category IS NOT NULL), '[]') AS trackers
+     FROM website_connections WHERE tenant_id = $1 AND day > current_date - $2::interval AND ($3::text IS NULL OR page_site = $3)
+     GROUP BY page_site`, [tenantId, since, pageSite])).rows;
+  const forms = (await c.query(
+    `SELECT page_site, array_agg(DISTINCT k) AS kinds, bool_and(secure) AS all_secure
+     FROM form_submissions, unnest(kinds) k WHERE tenant_id = $1 AND day > current_date - $2::interval AND ($3::text IS NULL OR page_site = $3)
+     GROUP BY page_site`, [tenantId, since, pageSite])).rows;
+  const byForm = new Map(forms.map((f) => [f.page_site, f]));
+  return new Map(conn.map((r) => {
+    const f = byForm.get(r.page_site);
+    const safety = scoreSite({ insecure: r.insecure, thirdParties: r.third_parties, trackers: r.trackers, formKinds: f?.kinds ?? [], formInsecure: f ? !f.all_secure : false });
+    return [r.page_site, { safety, form_kinds: f?.kinds ?? [], trackers: r.trackers }];
+  }));
+}
+
+function groupForms(rows) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = `${r.action_host}|${r.kinds.join(',')}`;
+    const g = m.get(k) ?? { action_host: r.action_host, action_site: r.action_site, kinds: r.kinds, secure: true, trackers_present: new Set(), submissions: 0, last_seen: r.last_seen };
+    g.secure &&= r.secure; g.submissions += r.count; r.trackers_present.forEach((t) => g.trackers_present.add(t));
+    if (r.last_seen > g.last_seen) g.last_seen = r.last_seen;
+    m.set(k, g);
+  }
+  return [...m.values()].map((g) => ({ ...g, trackers_present: [...g.trackers_present].sort() })).sort((a, b) => b.last_seen - a.last_seen);
+}
 
 export function createWebsitesService({ pool }) {
   const summary = (tenantId, days) => withTenant(pool, tenantId, async (c) => {
@@ -28,11 +61,24 @@ export function createWebsitesService({ pool }) {
       `SELECT tracker_category AS category, count(DISTINCT request_site)::int AS domains, sum(count)::int AS requests
        FROM website_connections WHERE tenant_id = $1 AND tracker_category IS NOT NULL AND day > current_date - $2::interval
        GROUP BY 1 ORDER BY 3 DESC`, [tenantId, since])).rows;
-    return { days, registry_version: REGISTRY_VERSION, evidence_level: 1, totals, sites, categories };
+    const signals = await siteSignals(c, tenantId, since);
+    for (const site of sites) {
+      const sg = signals.get(site.page_site);
+      site.safety = sg?.safety ?? null; site.form_kinds = sg?.form_kinds ?? [];
+    }
+    const forms = (await c.query(
+      `SELECT k AS kind, count(DISTINCT page_site)::int AS sites, sum(count)::int AS submissions
+       FROM form_submissions, unnest(kinds) k WHERE tenant_id = $1 AND day > current_date - $2::interval GROUP BY 1 ORDER BY 2 DESC`, [tenantId, since])).rows;
+    return { days, registry_version: REGISTRY_VERSION, safety_version: SAFETY_VERSION, evidence_level: 1, totals, sites, categories, forms };
   });
 
   const site = (tenantId, pageSite, days) => withTenant(pool, tenantId, async (c) => ({
     page_site: pageSite, days, evidence_level: 1, registry_version: REGISTRY_VERSION,
+    safety: (await siteSignals(c, tenantId, `${days} days`, pageSite)).get(pageSite)?.safety ?? null,
+    // Level 2: what you submitted (kinds only, observed on your device) and which trackers were loaded on that page.
+    forms: groupForms((await c.query(
+      `SELECT action_host, action_site, kinds, secure, trackers_present, count, last_seen FROM form_submissions
+       WHERE tenant_id = $1 AND page_site = $2 AND day > current_date - $3::interval`, [tenantId, pageSite, `${days} days`])).rows),
     destinations: (await c.query(
       `SELECT request_site, array_agg(DISTINCT request_host) AS hosts, bool_or(third_party) AS third_party,
               max(tracker_category) AS tracker_category, max(tracker_entity) AS tracker_entity,

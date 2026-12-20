@@ -117,6 +117,34 @@ describe('website telemetry', () => {
     assert.equal(rows.length, 0);
   });
 
+  test('form check: kinds only, scored per site with every deduction explained', async () => {
+    const form = (extra = {}) => ({ day: today, page_host: 'shop.formsite.test', action_host: 'pay.formsite.test', kinds: ['email', 'phone'], secure: true,
+      trackers_present: ['static.hotjar.com'], count: 1, first_seen: new Date().toISOString(), last_seen: new Date().toISOString(), ...extra });
+    await deviceCall('POST', '/device/connections', token, { connections: [
+      conn('shop.formsite.test', 'shop.formsite.test', { request_type: 'main_frame', insecure: true }),
+      conn('shop.formsite.test', 'static.hotjar.com'), conn('shop.formsite.test', 'connect.facebook.net'),
+    ] });
+    let r = await deviceCall('POST', '/device/forms', token, { forms: [form(), form()] });
+    assert.equal(r.status, 202);
+    assert.equal(r.body.accepted, 2);
+    // values or unknown kinds are refused
+    assert.equal((await deviceCall('POST', '/device/forms', token, { forms: [{ ...form(), value: 'a@b.test' }] })).status, 422);
+    assert.equal((await deviceCall('POST', '/device/forms', token, { forms: [form({ kinds: ['email_address_value'] })] })).status, 422);
+    const site = (await env.bob.c.get(`${tenantBase}/websites/formsite.test`)).body;
+    assert.equal(site.forms.length, 1);
+    assert.deepEqual(site.forms[0].kinds, ['email', 'phone']);
+    assert.equal(site.forms[0].submissions, 2);
+    assert.deepEqual(site.forms[0].trackers_present, ['hotjar.com']);
+    assert.ok(site.safety.score < 50, `score ${site.safety.score}`);
+    assert.equal(site.safety.score, 100 - site.safety.deductions.reduce((a, d) => a + d.points, 0));
+    assert.ok(site.safety.deductions.some((d) => /HTTPS/.test(d.reason)));
+    const sum = (await env.bob.c.get(`${tenantBase}/websites`)).body;
+    assert.ok(sum.forms.some((f) => f.kind === 'email'));
+    assert.ok(sum.sites.find((x) => x.page_site === 'formsite.test').safety.warn);
+    const { rows } = await env.ownerPool.query('SELECT * FROM form_submissions');
+    assert.ok(!JSON.stringify(rows).includes('@'), 'no values stored');
+  });
+
   test('device tokens never work as user sessions and vice versa', async () => {
     assert.equal((await deviceCall('GET', `/tenants/${env.bob.personalTenant.id}/websites`, token)).status, 401);
     assert.equal((await env.bob.c.post(`${API}/device/connections`, { connections: [conn('a.test', 'b.test')] })).status, 401);

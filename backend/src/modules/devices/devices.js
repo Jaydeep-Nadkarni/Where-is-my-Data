@@ -13,6 +13,7 @@ import { newToken, tokenHash } from '../../utils/tokens.js';
 import { AppError, notFound, unauthorized } from '../../utils/errors.js';
 import { normaliseHost, registrableDomain } from '@wimd/shared/domains';
 import { classifyHost, REGISTRY_VERSION } from '@wimd/shared/trackers';
+import { DATA_KINDS } from '@wimd/shared/safety';
 
 export const DEVICE_TOKEN_PREFIX = 'wimd_dt_';
 export const ENROLMENT_CODE_PREFIX = 'wimd_ec_';
@@ -84,15 +85,16 @@ export function createDevicesService({ pool, audit }) {
         const t = classifyHost(reqHost);
         await c.query(
           `INSERT INTO website_connections (tenant_id, device_id, day, page_site, request_host, request_site, request_type, third_party,
-             tracker_category, tracker_entity, count, first_seen, last_seen)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+             tracker_category, tracker_entity, count, first_seen, last_seen, insecure)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
            ON CONFLICT (device_id, day, page_site, request_host, request_type) DO UPDATE SET
              count = website_connections.count + EXCLUDED.count,
              first_seen = LEAST(website_connections.first_seen, EXCLUDED.first_seen),
              last_seen = GREATEST(website_connections.last_seen, EXCLUDED.last_seen),
-             tracker_category = EXCLUDED.tracker_category, tracker_entity = EXCLUDED.tracker_entity`,
+             tracker_category = EXCLUDED.tracker_category, tracker_entity = EXCLUDED.tracker_entity,
+             insecure = website_connections.insecure OR EXCLUDED.insecure`,
           [device.tenant_id, device.id, r.day, pageSite, reqHost, reqSite, r.request_type, pageSite !== reqSite,
-            t?.category ?? null, t?.entity ?? null, r.count, r.first_seen, r.last_seen]);
+            t?.category ?? null, t?.entity ?? null, r.count, r.first_seen, r.last_seen, r.insecure === true]);
         accepted += 1;
       }
     });
@@ -125,7 +127,31 @@ export function createDevicesService({ pool, audit }) {
     return { accepted, rejected };
   }
 
-  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections, ingestNetwork };
+  // Form check rows from the extension: kinds of personal data submitted, never values.
+  async function ingestForms(device, rows) {
+    let accepted = 0; let rejected = 0;
+    await withTenant(pool, device.tenant_id, async (c) => {
+      for (const r of rows) {
+        const pageSite = registrableDomain(normaliseHost(r.page_host));
+        const actionHost = normaliseHost(r.action_host); const actionSite = registrableDomain(actionHost);
+        if (!pageSite || !actionSite) { rejected += 1; continue; }
+        const kinds = [...new Set(r.kinds)].sort();
+        const trackers = [...new Set(r.trackers_present.map((h) => registrableDomain(normaliseHost(h))).filter(Boolean))].sort();
+        await c.query(
+          `INSERT INTO form_submissions (tenant_id, device_id, day, page_site, action_host, action_site, kinds, secure, trackers_present, count, first_seen, last_seen)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+           ON CONFLICT (device_id, day, page_site, action_host, kinds) DO UPDATE SET
+             count = form_submissions.count + EXCLUDED.count, secure = form_submissions.secure AND EXCLUDED.secure,
+             trackers_present = ARRAY(SELECT DISTINCT unnest(form_submissions.trackers_present || EXCLUDED.trackers_present) ORDER BY 1),
+             first_seen = LEAST(form_submissions.first_seen, EXCLUDED.first_seen), last_seen = GREATEST(form_submissions.last_seen, EXCLUDED.last_seen)`,
+          [device.tenant_id, device.id, r.day, pageSite, actionHost, actionSite, kinds, r.secure, trackers, r.count, r.first_seen, r.last_seen]);
+        accepted += 1;
+      }
+    });
+    return { accepted, rejected };
+  }
+
+  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections, ingestNetwork, ingestForms };
 }
 
 export function requireDeviceToken(devices) {
@@ -147,8 +173,13 @@ const Ts = z.iso.datetime({ offset: true });
 const Connection = z.object({
   day: Day, page_host: Host, request_host: Host,
   request_type: z.enum(['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'webtransport', 'webbundle', 'other']),
-  count: z.number().int().min(1).max(100000), first_seen: Ts, last_seen: Ts,
+  count: z.number().int().min(1).max(100000), first_seen: Ts, last_seen: Ts, insecure: z.boolean().optional(),
 }).strict();
+const FormRow = z.object({
+  day: Day, page_host: Host, action_host: Host, kinds: z.array(z.enum(DATA_KINDS)).min(1).max(9),
+  secure: z.boolean(), trackers_present: z.array(Host).max(30), count: z.number().int().min(1).max(10000), first_seen: Ts, last_seen: Ts,
+}).strict();
+const FormsBody = z.object({ forms: z.array(FormRow).min(1).max(200) }).strict();
 const TelemetryBody = z.object({ connections: z.array(Connection).min(1).max(500) }).strict();
 const EnrolBody = z.object({ code: z.string().min(10).max(60), name: z.string().trim().min(1).max(100), kind: Kind }).strict();
 const NetRow = z.object({
@@ -184,6 +215,10 @@ export function devicesRoutes({ devices, tenantsService, rateLimiter }) {
   r.post('/device/connections', requireDeviceToken(devices), validate({ body: TelemetryBody }), async (req, res) => {
     if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Website connections come from the browser extension');
     res.status(202).json(await devices.ingestConnections(req.device, req.valid.body.connections));
+  });
+  r.post('/device/forms', requireDeviceToken(devices), validate({ body: FormsBody }), async (req, res) => {
+    if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Form records come from the browser extension');
+    res.status(202).json(await devices.ingestForms(req.device, req.valid.body.forms));
   });
   r.post('/device/network', requireDeviceToken(devices), validate({ body: NetBody }), async (req, res) => {
     if (req.device.kind !== 'desktop') throw new AppError(409, 'wrong_device_kind', 'Network connections come from the desktop agent');
