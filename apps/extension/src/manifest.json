@@ -1,15 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Where is my Data?",
-  "version": "0.3.0",
-  "description": "Shows which companies the websites you visit connect to, scores each site and warns you on risky ones. Spots fingerprinting scripts. Records hostnames and the kinds of personal data you submit in forms, never their values, page contents, URL paths or headers.",
+  "version": "0.4.0",
+  "description": "Shows which companies websites send you to, scores each site, spots fingerprinting and tracking before consent. Never reads values.",
   "minimum_chrome_version": "116",
   "permissions": [
     "webRequest",
     "storage",
     "alarms",
     "activeTab",
-    "scripting"
+    "scripting",
+    "cookies"
   ],
   "host_permissions": [
     "<all_urls>"

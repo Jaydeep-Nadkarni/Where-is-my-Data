@@ -446,6 +446,15 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
     return { key, people: people.size, records, unlinked_records: unlinked, fields, deleted_in_main_db_but_here: key === 'sqlite.users' ? 0 : still.length, people_refs: [...people] };
   }
 
+  // D62 feature 18: last activity per customer (account created, last order, last ticket), for the retention scan.
+  function activity() {
+    return withDb(true, (d) => d.prepare(`SELECT u.id, u.created_at, u.email IS NULL AND u.phone IS NULL AND u.name IS NULL AS erased,
+        (SELECT max(o.created_at) FROM orders o WHERE o.user_id = u.id) AS last_order,
+        (SELECT max(t.created_at) FROM tickets t WHERE t.user_id = u.id) AS last_ticket,
+        (SELECT count(*) FROM orders o WHERE o.user_id = u.id) AS orders
+      FROM users u ORDER BY u.id`).all().map((r) => ({ id: r.id, created_at: r.created_at, erased: !!r.erased, last_order: r.last_order, last_ticket: r.last_ticket, orders: Number(r.orders) })));
+  }
+
   // Free-text and log places where personal or secret values should not be. Masked samples only.
   function sensitiveScan() {
     const out = [];
@@ -459,5 +468,5 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
 
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, refsByEmail, ownRecords, people, discover, exposure, sensitiveScan, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
+  return { resolveIdentity, refsByEmail, ownRecords, people, discover, exposure, sensitiveScan, activity, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
 }

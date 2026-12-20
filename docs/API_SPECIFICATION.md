@@ -144,3 +144,17 @@ ML engine (internal, 127.0.0.1:8100, bearer ML_ENGINE_TOKEN): `GET /health`, `PO
 - `GET /tenants/:t/exposure?keys=a,b` (lineage.read) returns a simulated leak scenario over real storage.
 - `GET /tenants/:t/sensitive-scan` (lineage.read) returns masked findings.
 - `GET /portal/export` (panel session) returns the customer's data as a JSON download.
+
+## Batch 3 (D62)
+
+- `POST /device/network` rows accept optional `idle_connections` (int >= 0); the server adds `country` (offline GeoIP, public IPs only).
+- `GET /tenants/:t/network` adds `processes[].privacy {version, score, level, deductions}`, `processes[].countries`, `idle_connections`, plus `countries[]`, `idle[]`, `geo_source`, `score_version`.
+- `POST /device/cookies` (extension token) {cookies:[{day,page_host,cookie_domain,name,days|null,secure,http_only,same_site}]}; values are rejected (strict schema).
+- `POST /device/consent` (extension token) {consent:[{day,page_host,banner,interacted,trackers_before[],visits,visits_with_trackers_before,first_seen,last_seen}]}.
+- `GET /tenants/:t/websites/:site` adds `cookies[]`, `consent {banner_seen, visits, visits_with_trackers_before_banner, trackers_before}`, `history[] {day, score, level, trackers}`; `GET /websites` adds `sites[].cookies`, `tracker_cookies`, `trackers_before_consent`.
+- `GET /tenants/:t/retention?days=` (lineage.read): customers with no activity for longer than the period (default from settings).
+- `GET /tenants/:t/minimisation` (lineage.read): per data kind, places kept, extra copies, times read, suggestion.
+- `GET /tenants/:t/staff-baseline` (incidents.read): per staff usual records/day, today, spike flag and rule.
+- `GET /tenants/:t/notifications?unread=1`, `POST .../notifications/read {ids?}` (none = all), `POST .../notifications/scan`.
+- `GET /tenants/:t/settings`, `PUT .../settings {retention_days?, alerts_off?[]}`; response includes `alert_kinds`.
+- `POST /tenants/:t/reports {kind: incident|customer, ref}` (incidents.read + lineage.read) → 201 {id, sha256, key_id}; `GET .../reports`, `GET .../reports/:id/verify`, `GET .../reports/:id/pdf` (application/pdf).

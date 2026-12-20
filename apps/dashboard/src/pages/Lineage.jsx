@@ -7,6 +7,7 @@ import { api } from '../api.js';
 import { useSession } from '../App.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, Empty, ErrorBox, Input, Loading, Page, Select, Table } from '../components/ui.jsx';
+import { ReportButton } from '../components/ReportButton.jsx';
 import { LEVEL, SafetyBadge, SafetyCard } from '../components/safety.jsx';
 
 const CAT = {
@@ -237,7 +238,7 @@ function SeedLineage() {
       <PeoplePicker value={ref} onPick={setRef} />
       <div className="space-y-4">
         <Card title={t ? `Where ${t.name ?? t.subject_ref}'s data goes` : 'Where their data goes'}
-          right={t && <span className="flex flex-wrap gap-2"><Badge tone="red">{held.length} places</Badge><Badge tone="amber">{t.accesses.reduce((n, a) => n + a.times, 0)} accesses</Badge>{t.incidents.length > 0 && <Badge tone="red">{t.incidents.length} incident{t.incidents.length > 1 ? 's' : ''}</Badge>}</span>}>
+          right={t && <span className="flex flex-wrap items-center gap-2"><ReportButton key={ref} base={base} kind="customer" refId={t.subject_ref} label="Signed PDF" /><Badge tone="red">{held.length} places</Badge><Badge tone="amber">{t.accesses.reduce((n, a) => n + a.times, 0)} accesses</Badge>{t.incidents.length > 0 && <Badge tone="red">{t.incidents.length} incident{t.incidents.length > 1 ? 's' : ''}</Badge>}</span>}>
           <ErrorBox error={tr.error} />
           {tr.loading && !t ? <Loading /> : t && (held.length ? <Flow key={ref} nodes={graph.nodes} edges={graph.edges} height={480} /> : <Empty>No personal data about this person is left in the seed app{t.erased_at ? ' (deleted)' : ''}.</Empty>)}
           <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-400">

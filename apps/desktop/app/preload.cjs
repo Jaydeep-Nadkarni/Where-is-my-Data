@@ -7,4 +7,6 @@ contextBridge.exposeInMainWorld('wimd', {
   setPaused: (p) => ipcRenderer.invoke('wimd:setPaused', Boolean(p)),
   link: (backendUrl, code, name) => ipcRenderer.invoke('wimd:link', { backendUrl: String(backendUrl), code: String(code), name: String(name) }),
   unlink: () => ipcRenderer.invoke('wimd:unlink'),
+  alerts: () => ipcRenderer.invoke('wimd:alerts'),
+  setAlerts: (on) => ipcRenderer.invoke('wimd:setAlerts', Boolean(on)),
 });

@@ -31,7 +31,13 @@
     <div class="stat"><div class="stat-head">Live connections<span class="chip blue">⇄</span></div><b id="n-conn">0</b><span class="muted small">to outside addresses</span></div>
     <div class="stat"><div class="stat-head">Programs<span class="chip gray">▣</span></div><b id="n-proc">0</b><span class="muted small">talking to the internet</span></div>
     <div class="stat"><div class="stat-head">Known trackers<span class="chip amber">!</span></div><b id="n-track" class="amber-t">0</b><span class="muted small">connections to tracker companies</span></div>
+    <div class="stat"><div class="stat-head">You are<span class="chip gray">◷</span></div><b id="idle" class="small-b">active</b><span class="muted small">connections opened after 5 idle minutes are flagged</span></div>
   </div>
+
+  <section class="card" id="alertsbox">
+    <div class="card-head"><h2>New tracker alerts</h2><label class="toggle"><input type="checkbox" id="alerts-on"> Desktop notifications</label></div>
+    <div id="alerts" class="alerts"><div class="empty">No new tracking companies contacted since the app started.</div></div>
+  </section>
 
   <section class="card">
     <div class="card-head"><h2>Programs connected right now</h2><span class="muted small">refreshes every 5 seconds</span></div>

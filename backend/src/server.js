@@ -27,6 +27,8 @@ const app = createApp({ config, pool, redis, logger, signer });
 
 // Detection worker: polls the event outbox (decision D29).
 const stopWorker = app.locals.services.incidents.startWorker();
+// Alerts worker (D62): raises notifications from deterministic rules once a minute.
+const stopAlerts = app.locals.services.notifications.startWorker();
 
 const server = app.listen(config.http.port, config.http.host, () => {
   logger.info({ host: config.http.host, port: config.http.port, env: config.env, audit_key_id: signer.keyId }, 'backend listening');
@@ -40,6 +42,7 @@ async function shutdown(signal) {
   stopping = true;
   logger.info({ signal }, 'shutting down');
   stopWorker();
+  stopAlerts();
   live.close();
   server.close();
   await Promise.allSettled([pool.end(), redis.quit()]);

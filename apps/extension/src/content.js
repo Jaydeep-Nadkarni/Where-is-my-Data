@@ -45,6 +45,28 @@
     chrome.runtime.sendMessage({ cmd: 'fp', technique: d.technique, scriptHost: host }).catch(() => {});
   });
 
+  // Consent check (D62): is a cookie banner visible, and when did you first click or type? Sends a yes/no and a
+  // delay in ms; no page text, no element contents.
+  const started = performance.now();
+  const BANNER = /\b(cookie|cookies|consent|gdpr|privacy choices)\b/i;
+  const ACCEPT = /^(accept|accept all|allow all|i agree|agree|got it|ok|allow|accept cookies)$/i;
+  const bannerVisible = () => [...document.querySelectorAll('button, a, [role=button]')].some((b) => {
+    if (!ACCEPT.test((b.textContent || '').trim().slice(0, 40))) return false;
+    const r = b.getBoundingClientRect(); if (!r.width || !r.height) return false;
+    let p = b; for (let i = 0; i < 6 && p; i += 1, p = p.parentElement) if (BANNER.test((p.textContent || '').slice(0, 2000))) return true;
+    return false;
+  });
+  let consentSent = false; let sawBanner = false;
+  setTimeout(() => { try { sawBanner = bannerVisible(); } catch { /* ignore */ } }, 1500);
+  const sendConsent = (interacted) => {
+    if (consentSent) return; consentSent = true;
+    try { sawBanner = sawBanner || bannerVisible(); } catch { /* ignore */ }
+    chrome.runtime.sendMessage({ cmd: 'consent', banner: sawBanner, interacted, msSince: 0, at: Math.round(performance.now() - started) }).catch(() => {});
+  };
+  addEventListener('pointerdown', () => sendConsent(true), { capture: true, once: true });
+  addEventListener('keydown', () => sendConsent(true), { capture: true, once: true });
+  setTimeout(() => sendConsent(false), 20_000);
+
   let banner = null;
   function showWarning({ score, reasons }) {
     if (banner) return;

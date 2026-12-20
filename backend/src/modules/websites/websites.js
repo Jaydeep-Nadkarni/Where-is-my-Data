@@ -29,6 +29,23 @@ async function siteSignals(c, tenantId, since, pageSite = null) {
   }));
 }
 
+// D62 feature 13: the site's safety score per day (each day scored only from that day's observations).
+export async function siteHistory(c, tenantId, pageSite, days) {
+  const conn = (await c.query(
+    `SELECT to_char(day, 'YYYY-MM-DD') AS day, count(DISTINCT request_site) FILTER (WHERE third_party)::int AS third_parties, bool_or(insecure) AS insecure,
+            COALESCE(jsonb_agg(DISTINCT jsonb_build_object('category', tracker_category, 'entity', tracker_entity, 'site', request_site))
+              FILTER (WHERE tracker_category IS NOT NULL), '[]') AS trackers
+     FROM website_connections WHERE tenant_id = $1 AND page_site = $2 AND day > current_date - $3::interval GROUP BY 1 ORDER BY 1`, [tenantId, pageSite, `${days} days`])).rows;
+  const forms = new Map((await c.query(
+    `SELECT to_char(day, 'YYYY-MM-DD') AS day, array_agg(DISTINCT k) AS kinds, bool_and(secure) AS all_secure FROM form_submissions, unnest(kinds) k
+     WHERE tenant_id = $1 AND page_site = $2 AND day > current_date - $3::interval GROUP BY 1`, [tenantId, pageSite, `${days} days`])).rows.map((r) => [r.day, r]));
+  return conn.map((r) => {
+    const { day } = r; const f = forms.get(day);
+    const s = scoreSite({ insecure: r.insecure, thirdParties: r.third_parties, trackers: r.trackers, formKinds: f?.kinds ?? [], formInsecure: f ? !f.all_secure : false });
+    return { day, score: s.score, level: s.level, trackers: [...new Set(r.trackers.map((t) => t.entity))].sort() };
+  });
+}
+
 function groupForms(rows) {
   const m = new Map();
   for (const r of rows) {
@@ -62,12 +79,19 @@ export function createWebsitesService({ pool }) {
        FROM website_connections WHERE tenant_id = $1 AND tracker_category IS NOT NULL AND day > current_date - $2::interval
        GROUP BY 1 ORDER BY 3 DESC`, [tenantId, since])).rows;
     const signals = await siteSignals(c, tenantId, since);
+    const ck = new Map((await c.query(
+      `SELECT page_site, count(DISTINCT cookie_site || '|' || name)::int AS cookies, count(DISTINCT cookie_site || '|' || name) FILTER (WHERE tracker_entity IS NOT NULL)::int AS tracker_cookies
+       FROM cookie_observations WHERE tenant_id = $1 AND day > current_date - $2::interval GROUP BY 1`, [tenantId, since])).rows.map((r) => [r.page_site, r]));
+    const cs = new Map((await c.query(
+      `SELECT page_site, array_agg(DISTINCT t ORDER BY t) AS t FROM consent_observations, unnest(trackers_before) t
+       WHERE tenant_id = $1 AND banner AND day > current_date - $2::interval GROUP BY page_site`, [tenantId, since])).rows.map((r) => [r.page_site, r.t]));
     const fp = new Map((await c.query(
       `SELECT page_site, array_agg(DISTINCT technique ORDER BY technique) AS techniques FROM fingerprint_observations
        WHERE tenant_id = $1 AND day > current_date - $2::interval GROUP BY 1`, [tenantId, since])).rows.map((r) => [r.page_site, r.techniques]));
     for (const site of sites) {
       const sg = signals.get(site.page_site);
       site.safety = sg?.safety ?? null; site.form_kinds = sg?.form_kinds ?? []; site.fingerprinting = fp.get(site.page_site) ?? [];
+      site.cookies = ck.get(site.page_site)?.cookies ?? 0; site.tracker_cookies = ck.get(site.page_site)?.tracker_cookies ?? 0; site.trackers_before_consent = cs.get(site.page_site) ?? [];
     }
     const forms = (await c.query(
       `SELECT k AS kind, count(DISTINCT page_site)::int AS sites, sum(count)::int AS submissions
@@ -83,6 +107,14 @@ export function createWebsitesService({ pool }) {
       `SELECT action_host, action_site, kinds, secure, trackers_present, count, last_seen FROM form_submissions
        WHERE tenant_id = $1 AND page_site = $2 AND day > current_date - $3::interval`, [tenantId, pageSite, `${days} days`])).rows),
     // D61: fingerprinting API use by scripts on this page (inferred, evidence level 2).
+    cookies: (await c.query(
+      `SELECT cookie_site, name, max(days) AS days, bool_and(secure) AS secure, bool_and(http_only) AS http_only, max(same_site) AS same_site, max(tracker_entity) AS tracker_entity, max(last_seen) AS last_seen
+       FROM cookie_observations WHERE tenant_id = $1 AND page_site = $2 AND day > current_date - $3::interval GROUP BY 1, 2 ORDER BY (max(tracker_entity) IS NULL), max(days) DESC NULLS LAST LIMIT 200`, [tenantId, pageSite, `${days} days`])).rows,
+    consent: (await c.query(
+      `SELECT bool_or(banner) AS banner_seen, sum(visits)::int AS visits, sum(visits_with_trackers_before) FILTER (WHERE banner)::int AS visits_with_trackers_before_banner,
+              ARRAY(SELECT DISTINCT unnest(trackers_before) FROM consent_observations x WHERE x.tenant_id = $1 AND x.page_site = $2 AND x.banner AND x.day > current_date - $3::interval ORDER BY 1) AS trackers_before
+       FROM consent_observations WHERE tenant_id = $1 AND page_site = $2 AND day > current_date - $3::interval`, [tenantId, pageSite, `${days} days`])).rows[0],
+    history: await siteHistory(c, tenantId, pageSite, Math.max(days, 30)),
     fingerprinting: (await c.query(
       `SELECT technique, script_site, sum(count)::int AS times, max(last_seen) AS last_seen FROM fingerprint_observations
        WHERE tenant_id = $1 AND page_site = $2 AND day > current_date - $3::interval GROUP BY 1, 2 ORDER BY 3 DESC`, [tenantId, pageSite, `${days} days`])).rows,

@@ -1,17 +1,39 @@
 // Electron main process. Security: context isolation, sandboxed renderer without Node, a strict CSP, local
 // pages only (navigation and new windows are refused), and a small IPC surface whose handlers check the
 // sender and validate every argument. The device token is encrypted with the OS keystore (safeStorage).
-import { app, BrowserWindow, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, powerMonitor, safeStorage, shell } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createMonitor } from '../agent/monitor.js';
+import { classifyHost } from './trackers.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, 'index.html')).href;
 const settingsPath = () => join(app.getPath('userData'), 'settings.json');
-let settings = { backendUrl: '', deviceName: '', paused: false, revoked: false, token: null, lastUpload: null, lastError: null };
-const monitor = createMonitor();
+let settings = { backendUrl: '', deviceName: '', paused: false, revoked: false, token: null, lastUpload: null, lastError: null, alerts: true };
+// D62 feature 15: a desktop notification the first time a program connects to a tracking company. The list of
+// (program, company) pairs already seen is kept locally (known.json), so each pair alerts once.
+const knownPath = () => join(app.getPath('userData'), 'known.json');
+let known = null;
+const recentAlerts = [];
+function onSnapshot(snap) {
+  if (!settings.alerts) return;
+  if (!known) { try { known = new Set(JSON.parse(readFileSync(knownPath(), 'utf8'))); } catch { known = new Set(); } }
+  let changed = false;
+  for (const c of snap) {
+    const t = c.remote_host ? classifyHost(c.remote_host) : null;
+    if (!t) continue;
+    const key = `${c.process}|${t.entity}`;
+    if (known.has(key)) continue;
+    known.add(key); changed = true;
+    const alert = { at: new Date().toISOString(), process: c.process, entity: t.entity, category: t.category, host: c.remote_host };
+    recentAlerts.unshift(alert); recentAlerts.length = Math.min(recentAlerts.length, 20);
+    if (Notification.isSupported()) new Notification({ title: `${c.process} contacted ${t.entity}`, body: `First time this program connected to a ${t.category.replace('_', ' ')} company (${c.remote_host}).`, silent: true }).show();
+  }
+  if (changed) { if (known.size > 5000) known = new Set([...known].slice(-4000)); writeFileSync(knownPath(), JSON.stringify([...known]), { mode: 0o600 }); }
+}
+const monitor = createMonitor({ idleSeconds: () => powerMonitor.getSystemIdleTime(), onSnapshot });
 let win = null;
 
 function load() { try { settings = { ...settings, ...JSON.parse(readFileSync(settingsPath(), 'utf8')) }; } catch { /* first run */ } }
@@ -38,7 +60,7 @@ async function upload() {
 }
 
 const status = () => ({ linked: Boolean(settings.token), backendUrl: settings.backendUrl, deviceName: settings.deviceName, paused: settings.paused, revoked: settings.revoked,
-  monitoring: monitor.running, pending: monitor.pending, lastUpload: settings.lastUpload, lastError: settings.lastError, encryption: safeStorage.isEncryptionAvailable() });
+  monitoring: monitor.running, pending: monitor.pending, alerts: settings.alerts, idleSeconds: powerMonitor.getSystemIdleTime(), lastUpload: settings.lastUpload, lastError: settings.lastError, encryption: safeStorage.isEncryptionAvailable() });
 
 // Every handler: only our own page may call, arguments are type-checked.
 function handle(channel, fn) {
@@ -50,6 +72,8 @@ function handle(channel, fn) {
 handle('wimd:status', () => status());
 handle('wimd:snapshot', () => monitor.snapshot.slice(0, 300));
 handle('wimd:syncNow', () => upload());
+handle('wimd:alerts', () => recentAlerts.slice());
+handle('wimd:setAlerts', (on) => { if (typeof on !== 'boolean') throw new Error('bad argument'); settings.alerts = on; save(); return status(); });
 handle('wimd:setPaused', (p) => { if (typeof p !== 'boolean') throw new Error('bad argument'); settings.paused = p; save(); applyMonitoring(); return status(); });
 handle('wimd:unlink', () => { settings = { ...settings, token: null, revoked: false, deviceName: '', lastUpload: null }; monitor.clear(); save(); applyMonitoring(); return status(); });
 handle('wimd:link', async (input) => {
@@ -68,6 +92,7 @@ handle('wimd:link', async (input) => {
 
 app.whenReady().then(() => {
   load();
+  if (process.platform === 'win32') app.setAppUserModelId('app.wimd.desktop');
   win = new BrowserWindow({ width: 1100, height: 760, title: 'Where is my Data?', backgroundColor: '#0a0d18', minWidth: 820, minHeight: 600,
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } });
   win.webContents.on('will-navigate', (e) => e.preventDefault());

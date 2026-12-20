@@ -3,6 +3,7 @@
 // extension, which exchanges it for a device token. Only SHA-256 digests of codes and tokens are stored.
 // Telemetry carries hostnames and counts only (evidence level 1); the server recomputes site, party and tracker
 // classification itself rather than trusting the client.
+import { createRequire } from 'node:module';
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
@@ -19,6 +20,11 @@ export const DEVICE_TOKEN_PREFIX = 'wimd_dt_';
 export const ENROLMENT_CODE_PREFIX = 'wimd_ec_';
 const CODE_TTL_MS = 10 * 60 * 1000;
 const COLS = 'id, kind, name, enrolled_at, last_seen_at, revoked_at';
+
+// Offline GeoIP (GeoLite2 country data bundled in geoip-country; D62). Approximate: IP ranges move and CDNs
+// answer from many places. Only the country code is stored.
+const geoip = createRequire(import.meta.url)('geoip-country');
+const countryOf = (ip) => { try { return geoip.lookup(ip)?.country ?? null; } catch { return null; } };
 
 export function createDevicesService({ pool, audit }) {
   async function createEnrolmentCode(ctx, kind) {
@@ -110,17 +116,20 @@ export function createDevicesService({ pool, audit }) {
         if (r.remote_host && !host) { rejected += 1; continue; }
         const site = host ? registrableDomain(host) : null;
         const t = host ? classifyHost(host) : null;
+        const country = r.scope === 'public' ? countryOf(r.remote_ip) : null;
         await c.query(
           `INSERT INTO device_net_connections (tenant_id, device_id, day, process, remote_ip, remote_port, protocol, remote_host, remote_site, scope,
-             tracker_category, tracker_entity, connections, first_seen, last_seen)
-           VALUES ($1,$2,$3,$4,$5,$6,'tcp',$7,$8,$9,$10,$11,$12,$13,$14)
+             tracker_category, tracker_entity, connections, first_seen, last_seen, country, idle_connections)
+           VALUES ($1,$2,$3,$4,$5,$6,'tcp',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
            ON CONFLICT (device_id, day, process, remote_ip, remote_port) DO UPDATE SET
              connections = device_net_connections.connections + EXCLUDED.connections,
+             idle_connections = device_net_connections.idle_connections + EXCLUDED.idle_connections,
+             country = COALESCE(device_net_connections.country, EXCLUDED.country),
              first_seen = LEAST(device_net_connections.first_seen, EXCLUDED.first_seen),
              last_seen = GREATEST(device_net_connections.last_seen, EXCLUDED.last_seen),
              remote_host = COALESCE(device_net_connections.remote_host, EXCLUDED.remote_host),
              remote_site = COALESCE(device_net_connections.remote_site, EXCLUDED.remote_site)`,
-          [device.tenant_id, device.id, r.day, r.process, r.remote_ip, r.remote_port, host, site, r.scope, t?.category ?? null, t?.entity ?? null, r.connections, r.first_seen, r.last_seen]);
+          [device.tenant_id, device.id, r.day, r.process, r.remote_ip, r.remote_port, host, site, r.scope, t?.category ?? null, t?.entity ?? null, r.connections, r.first_seen, r.last_seen, country, r.idle_connections ?? 0]);
         accepted += 1;
       }
     });
@@ -171,7 +180,46 @@ export function createDevicesService({ pool, audit }) {
     return { accepted, rejected };
   }
 
-  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections, ingestNetwork, ingestForms, ingestFingerprints };
+  // D62: third-party cookie names (never values) and the consent-banner check.
+  async function ingestCookies(device, rows) {
+    let accepted = 0; let rejected = 0;
+    await withTenant(pool, device.tenant_id, async (c) => {
+      for (const r of rows) {
+        const pageSite = registrableDomain(normaliseHost(r.page_host)); const cookieSite = registrableDomain(normaliseHost(r.cookie_domain));
+        if (!pageSite || !cookieSite) { rejected += 1; continue; }
+        const t = classifyHost(normaliseHost(r.cookie_domain));
+        await c.query(
+          `INSERT INTO cookie_observations (tenant_id, device_id, day, page_site, cookie_site, name, days, secure, http_only, same_site, tracker_entity)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+           ON CONFLICT (device_id, day, page_site, cookie_site, name) DO UPDATE SET days = EXCLUDED.days, last_seen = now()`,
+          [device.tenant_id, device.id, r.day, pageSite, cookieSite, r.name, r.days, r.secure, r.http_only, r.same_site, t?.entity ?? null]);
+        accepted += 1;
+      }
+    });
+    return { accepted, rejected };
+  }
+  async function ingestConsent(device, rows) {
+    let accepted = 0; let rejected = 0;
+    await withTenant(pool, device.tenant_id, async (c) => {
+      for (const r of rows) {
+        const pageSite = registrableDomain(normaliseHost(r.page_host));
+        if (!pageSite || r.visits_with_trackers_before > r.visits) { rejected += 1; continue; }
+        const trackers = [...new Set(r.trackers_before.map((h) => registrableDomain(normaliseHost(h))).filter(Boolean))].sort();
+        await c.query(
+          `INSERT INTO consent_observations (tenant_id, device_id, day, page_site, banner, visits, visits_with_trackers_before, trackers_before, first_seen, last_seen)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+           ON CONFLICT (device_id, day, page_site, banner) DO UPDATE SET visits = consent_observations.visits + EXCLUDED.visits,
+             visits_with_trackers_before = consent_observations.visits_with_trackers_before + EXCLUDED.visits_with_trackers_before,
+             trackers_before = ARRAY(SELECT DISTINCT unnest(consent_observations.trackers_before || EXCLUDED.trackers_before) ORDER BY 1),
+             last_seen = GREATEST(consent_observations.last_seen, EXCLUDED.last_seen)`,
+          [device.tenant_id, device.id, r.day, pageSite, r.banner, r.visits, r.visits_with_trackers_before, trackers, r.first_seen, r.last_seen]);
+        accepted += 1;
+      }
+    });
+    return { accepted, rejected };
+  }
+
+  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections, ingestNetwork, ingestForms, ingestFingerprints, ingestCookies, ingestConsent };
 }
 
 export function requireDeviceToken(devices) {
@@ -203,6 +251,16 @@ const FpRow = z.object({
   day: Day, page_host: Host, technique: z.enum(['canvas', 'webgl', 'audio', 'fonts']), script_host: Host.nullable(),
   count: z.number().int().min(1).max(100000), first_seen: Ts, last_seen: Ts,
 }).strict();
+const CookieRow = z.object({
+  day: Day, page_host: Host, cookie_domain: Host, name: z.string().min(1).max(100).regex(/^[\x21-\x7e]+$/),
+  days: z.number().int().min(0).max(36500).nullable(), secure: z.boolean(), http_only: z.boolean(), same_site: z.enum(['no_restriction', 'lax', 'strict', 'unspecified']),
+}).strict();
+const CookieBody = z.object({ cookies: z.array(CookieRow).min(1).max(200) }).strict();
+const ConsentRow = z.object({
+  day: Day, page_host: Host, banner: z.boolean(), interacted: z.boolean(), trackers_before: z.array(Host).max(30),
+  visits: z.number().int().min(1).max(100000), visits_with_trackers_before: z.number().int().min(0).max(100000), first_seen: Ts, last_seen: Ts,
+}).strict();
+const ConsentBody = z.object({ consent: z.array(ConsentRow).min(1).max(200) }).strict();
 const FpBody = z.object({ fingerprints: z.array(FpRow).min(1).max(200) }).strict();
 const FormsBody = z.object({ forms: z.array(FormRow).min(1).max(200) }).strict();
 const TelemetryBody = z.object({ connections: z.array(Connection).min(1).max(500) }).strict();
@@ -212,6 +270,7 @@ const NetRow = z.object({
   remote_ip: z.union([z.ipv4(), z.ipv6()]), remote_port: z.number().int().min(1).max(65535), protocol: z.literal('tcp'),
   remote_host: Host.nullable(), scope: z.enum(['public', 'private']),
   connections: z.number().int().min(1).max(100000), first_seen: Ts, last_seen: Ts,
+  idle_connections: z.number().int().min(0).max(100000).optional(),
 }).strict();
 const NetBody = z.object({ connections: z.array(NetRow).min(1).max(500) }).strict();
 const CodeBody = z.object({ kind: Kind }).strict();
@@ -248,6 +307,14 @@ export function devicesRoutes({ devices, tenantsService, rateLimiter }) {
   r.post('/device/fingerprints', requireDeviceToken(devices), validate({ body: FpBody }), async (req, res) => {
     if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Fingerprinting signals come from the browser extension');
     res.status(202).json(await devices.ingestFingerprints(req.device, req.valid.body.fingerprints));
+  });
+  r.post('/device/cookies', requireDeviceToken(devices), validate({ body: CookieBody }), async (req, res) => {
+    if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Cookie records come from the browser extension');
+    res.status(202).json(await devices.ingestCookies(req.device, req.valid.body.cookies));
+  });
+  r.post('/device/consent', requireDeviceToken(devices), validate({ body: ConsentBody }), async (req, res) => {
+    if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Consent records come from the browser extension');
+    res.status(202).json(await devices.ingestConsent(req.device, req.valid.body.consent));
   });
   r.post('/device/network', requireDeviceToken(devices), validate({ body: NetBody }), async (req, res) => {
     if (req.device.kind !== 'desktop') throw new AppError(409, 'wrong_device_kind', 'Network connections come from the desktop agent');

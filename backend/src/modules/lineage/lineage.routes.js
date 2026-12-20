@@ -10,7 +10,7 @@ const T = z.object({ tenantId: z.uuid() });
 const TS = T.extend({ subjectRef: SubjectRef });
 const Empty = z.object({}).strict();
 
-export function lineageRoutes({ tenantsService, lineage, deletion, trace, exposure }) {
+export function lineageRoutes({ tenantsService, lineage, deletion, trace, exposure, governance }) {
   const r = Router();
   const scoped = [requireAuth(), tenantContext(tenantsService)];
   const t = (path) => `/tenants/:tenantId${path}`;
@@ -31,6 +31,11 @@ export function lineageRoutes({ tenantsService, lineage, deletion, trace, exposu
   r.get(t('/exposure'), ...scoped, requirePermission('lineage.read'),
     validate({ params: T, query: z.object({ keys: z.string().regex(/^[a-z_.]+(,[a-z_.]+){0,9}$/) }).strict() }),
     async (req, res) => res.json(await exposure.blastRadius(req.ctx, [...new Set(req.valid.query.keys.split(','))])));
+  // D62: retention scanner, data minimisation report, staff behaviour baseline. Read-only.
+  r.get(t('/retention'), ...scoped, requirePermission('lineage.read'), validate({ params: T, query: z.object({ days: z.coerce.number().int().min(30).max(3650).optional() }).strict() }),
+    async (req, res) => res.json(await governance.retention(req.ctx, { days: req.valid.query.days })));
+  r.get(t('/minimisation'), ...scoped, requirePermission('lineage.read'), validate({ params: T }), async (req, res) => res.json(await governance.minimisation(req.ctx)));
+  r.get(t('/staff-baseline'), ...scoped, requirePermission('incidents.read'), validate({ params: T }), async (req, res) => res.json(await governance.staffBaseline(req.ctx)));
   r.get(t('/sensitive-scan'), ...scoped, requirePermission('lineage.read'), validate({ params: T }), async (req, res) => res.json(await exposure.sensitive(req.ctx)));
   r.get(t('/seed-people'), ...scoped, requirePermission('lineage.read'),
     validate({ params: T, query: z.object({ q: z.string().max(100).default(''), offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(200).default(50) }).strict() }),

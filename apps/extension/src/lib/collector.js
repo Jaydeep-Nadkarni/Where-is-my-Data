@@ -118,3 +118,23 @@ export function createFpAggregator(max = 1000) {
     toJSON() { return [...rows.values()]; },
   };
 }
+
+// Generic upload queue keyed by a row key; merge(old, new) folds repeats (D62: cookies and consent signals).
+export function createKeyedQueue(keyOf, merge, max = 2000) {
+  let rows = new Map();
+  return {
+    add(r) { const k = keyOf(r); const old = rows.get(k); if (old) merge(old, r); else if (rows.size < max) rows.set(k, r); },
+    take(n = 200) { const out = []; for (const [k, v] of rows) { if (out.length >= n) break; out.push(v); rows.delete(k); } return out; },
+    restore(list) { for (const r of list ?? []) rows.set(keyOf(r), r); },
+    clear() { rows = new Map(); },
+    get size() { return rows.size; },
+    toJSON() { return [...rows.values()]; },
+  };
+}
+
+// D62 feature 9: describe a cookie without its value. Expiry is rounded to whole days; session cookies are null.
+export function describeCookie(c, nowSec = Date.now() / 1000) {
+  return { name: String(c.name).slice(0, 100), cookie_domain: String(c.domain).replace(/^\./, '').toLowerCase().slice(0, 253),
+    days: c.session || !c.expirationDate ? null : Math.max(0, Math.round((c.expirationDate - nowSec) / 86400)),
+    secure: Boolean(c.secure), http_only: Boolean(c.httpOnly), same_site: ['no_restriction', 'lax', 'strict'].includes(c.sameSite) ? c.sameSite : 'unspecified' };
+}

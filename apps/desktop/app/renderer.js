@@ -11,6 +11,12 @@ async function refresh() {
   $('pilltext').textContent = !s.linked ? 'Not linked' : s.revoked ? 'Revoked' : s.paused ? 'Paused' : 'Monitoring';
   $('state').textContent = !s.linked ? 'Not linked. Nothing is being monitored.' : s.revoked ? 'This computer was revoked in the dashboard. Monitoring stopped.'
     : `Linked as "${s.deviceName}" to ${s.backendUrl} · ${s.pending} rows waiting${s.lastUpload ? ' · last sync ' + new Date(s.lastUpload).toLocaleTimeString() : ''}${s.lastError ? ' · ' + s.lastError : ''}`;
+  $('alerts-on').checked = s.alerts !== false;
+  $('idle').textContent = s.idleSeconds >= 300 ? `away ${Math.round(s.idleSeconds / 60)} min` : 'active';
+  const alerts = await window.wimd.alerts();
+  $('alerts').replaceChildren(...(alerts.length ? alerts.map((a) => el('div', { className: 'alert' }, el('span', { className: 'badge tracker', textContent: a.category.replace('_', ' ') }),
+    el('span', {}, el('b', { textContent: a.process }), ` contacted `, el('b', { textContent: a.entity }), ` for the first time (${a.host})`), el('span', { className: 'when', textContent: new Date(a.at).toLocaleTimeString() })))
+    : [el('div', { className: 'empty', textContent: 'No new tracking companies contacted since the app started.' })]));
   const snap = s.monitoring ? await window.wimd.snapshot() : [];
   const byProc = new Map();
   for (const c of snap) { const p = byProc.get(c.process) ?? []; p.push(c); byProc.set(c.process, p); }
@@ -36,6 +42,7 @@ $('link').addEventListener('submit', async (e) => {
   catch (err) { $('link-result').textContent = String(err.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
   refresh();
 });
+$('alerts-on').addEventListener('change', async (e) => { await window.wimd.setAlerts(e.target.checked); refresh(); });
 $('pause').addEventListener('click', async () => { const s = await window.wimd.status(); await window.wimd.setPaused(!s.paused); refresh(); });
 $('sync').addEventListener('click', async () => { const r = await window.wimd.syncNow(); $('state').textContent = r.error ?? `Sent ${r.sent} rows`; setTimeout(refresh, 1500); });
 $('unlink').addEventListener('click', async () => { await window.wimd.unlink(); refresh(); });

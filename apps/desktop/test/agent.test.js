@@ -58,3 +58,15 @@ test('Electron window keeps its security settings', () => {
   assert.match(read('../app/index.html'), /default-src 'none'; script-src 'self'/);
   assert.ok(!read('../app/preload.cjs').includes('exposeInMainWorld(\'ipcRenderer\''));
 });
+
+test('new connections opened while the computer is idle are counted (D62)', async () => {
+  let idle = 0; const snaps = [];
+  let net = NETSTAT;
+  const m = createMonitor({ exec: async (cmd) => (cmd === 'netstat' ? net : TASKLIST), reverse: async () => [], idleSeconds: () => idle, onSnapshot: (s) => snaps.push(s.length), now: () => new Date('2026-12-20T10:00:00Z') });
+  await m.tick();
+  idle = 600; await m.tick(); // same live connections: not new, not counted
+  net = NETSTAT.replace('52144', '52999'); await m.tick(); // a new connection to Google while idle
+  const g = m.take().find((r) => r.remote_ip === '142.250.183.14');
+  assert.deepEqual([g.connections, g.idle_connections], [2, 1]);
+  assert.equal(snaps.length, 3);
+});
