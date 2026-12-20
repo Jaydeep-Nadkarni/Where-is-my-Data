@@ -21,9 +21,9 @@ export default function Personal() {
   return (
     <Page title="Personal Privacy" subtitle="Where your browsing connects, and whether your details appear in publicly known breaches.">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Linked browsers" value={devices.data ? active : '…'} hint={<Link className="text-sky-400" to="/devices">Manage devices</Link>} />
+        <Stat label="Linked browsers" value={devices.data ? active : '…'} hint={<Link className="text-brand-400" to="/devices">Manage devices</Link>} />
         <Stat label="Sites (30 days)" value={web.data?.totals.sites ?? '…'} />
-        <Stat label="Known tracker domains" value={web.data?.totals.tracker_domains ?? '…'} tone="amber" hint={<Link className="text-sky-400" to="/websites">See websites</Link>} />
+        <Stat label="Known tracker domains" value={web.data?.totals.tracker_domains ?? '…'} tone="amber" hint={<Link className="text-brand-400" to="/websites">See websites</Link>} />
         <Stat label="Tracker companies" value={web.data ? new Set(web.data.sites.flatMap((s) => s.tracker_entities)).size : '…'} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -34,7 +34,7 @@ export default function Personal() {
   );
 }
 
-function EmailCheck({ base, email, enabled, loading }) {
+export function EmailCheck({ base, email, enabled, loading }) {
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState({});
   const run = async () => { setState({ busy: true }); try { setState({ result: await api.post(`${base}/breach-check/email`, { consent: true }) }); } catch (e) { setState({ error: e }); } };
@@ -69,7 +69,7 @@ function EmailCheck({ base, email, enabled, loading }) {
   );
 }
 
-function PasswordCheck({ base }) {
+export function PasswordCheck({ base }) {
   const [pw, setPw] = useState('');
   const [state, setState] = useState({});
   const run = async (e) => {

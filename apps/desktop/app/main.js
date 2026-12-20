@@ -68,7 +68,7 @@ handle('wimd:link', async (input) => {
 
 app.whenReady().then(() => {
   load();
-  win = new BrowserWindow({ width: 1100, height: 760, title: 'Where is my Data?', backgroundColor: '#0b0b0d',
+  win = new BrowserWindow({ width: 1100, height: 760, title: 'Where is my Data?', backgroundColor: '#0a0d18', minWidth: 820, minHeight: 600,
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });

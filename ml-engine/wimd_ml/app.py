@@ -6,7 +6,7 @@ import pathlib
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
-from . import anomaly, extract, safefetch
+from . import anomaly, extract, llm, safefetch
 
 app = FastAPI(title="Where is my Data? ML engine", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -54,7 +54,8 @@ class AnomalyIn(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "extraction": "rules-v1", "anomaly": "IsolationForest", "llm": False}
+    l = llm.status()
+    return {"ok": True, "extraction": llm.METHOD if l["enabled"] else "rules-v1", "fallback": "rules-v1", "anomaly": "IsolationForest", "llm": l}
 
 
 @app.post("/policy/analyse", dependencies=[Depends(auth)])

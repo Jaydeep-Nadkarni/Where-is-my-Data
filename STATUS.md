@@ -12,44 +12,76 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Backend foundation (auth, one personal space per account, row-level isolation, tamper-evident audit log) | Done | integration tests |
 | Single-user: enterprise mode, workspace switcher, members removed (D51) | Done | integration test: no creation, legacy rows hidden |
 | Seed app connected to your account, reporting live (hook on) | Done | event from a real seed request arrived in your space |
-| Consent management, erasure, retention | **Removed** at the owner's request (D50); competition consent/erasure criteria no longer met | restorable from git |
+| Consent management, retention | **Removed** at the owner's request (D50); competition consent criteria no longer met | restorable from git |
+| Delete a person from the seed app (all 10 storage places, re-checked, signed receipt) | Done (D54) | integration tests on scratch copies, including the running Python seed app; not run on your real seed data |
+| DPDPA map: now a section at the bottom of Overview (separate page removed; /dpdpa redirects) | Done | browser check |
+| Customer user panel at /portal (D55): a seed shop customer signs in with a simulated email code, sees their details, orders, tickets and every storage place | Done | integration tests; signed in as a real seed customer in the browser (view only) |
+| Customer deletion requests: asked in the panel, approved or rejected by you in Seed Data, approval deletes from the seed app, customer told in their inbox | Done | integration tests on scratch copies; not approved on your real seed data |
+| Simulated breach emails: after you confirm an incident, one notice per affected customer in their panel inbox, never sent outside the app | Done | integration tests; not sent from your real incidents |
+| Websites and Trackers page redesign | Done | browser check |
 | Data discovery and storage lineage for the seed app (read-only) | Done | integration tests |
+| Data Lineage → Seed customers: pick any of the 500 customers and see a graph of where their data is stored, how it was copied between places, and which staff read or exported it (D56) | Done | integration tests; build passes; not yet viewed in the browser on your account |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
 | Dashboard (all 12 sections) | Done | clicked through against the live backend |
+| New visual design for website and desktop app (D59): ink palette, brand blue, Inter font, grouped sidebar, new sign-in and Overview home, desktop header/status/program cards, app icon | Done | checked in the browser (Overview, Websites, AI); desktop page rendered with stub data; packaged exe opens with the new icon |
 | Browser extension (MV3): connections, trackers, pause, linking, policy link finder | Done | real headless Chrome on a local fake site |
 | Personal breach check: password (k-anonymity) | Done | real Pwned Passwords API |
 | Personal breach check: email (HIBP) | Built, off | needs paid `HIBP_API_KEY`; tested against a stand-in only |
 | Desktop app (Electron) + Windows connection agent | Done | real run on the dev PC, revocation checked |
-| ML engine: policy reader (rules), observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
+| Desktop Windows installer: `npm run dist -w @wimd/desktop` → `apps/desktop/dist/Where is my Data Setup 0.1.0.exe` (unsigned, per-user install, D58) | Done | built; packaged app started and opened its window; installer itself not run by me |
+| ML engine: policy reader, observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
+| Policy reader uses Groq (openai/gpt-oss-120b, strict JSON schema) when `LLM_API_KEY` is set, keyword rules as fallback (D57) | Done | 40-sentence set: recall 0.85 vs 0.76 rules, precision 1.0 both; live mozilla.org policy found 8 of 9 topics vs 6 with rules (about 21 s); injection sentences got no labels |
+| Live dashboard updates (Socket.IO, topic-only messages) | Done | integration tests (3) |
+| Seed Data page: everything the seed app stores, read-only, paged | Done | integration test |
+| Extension safety score (0–100, every deduction explained), toolbar badge, warning on sites under 50 | Done | unit tests; popup rendered with real canva.com connections (84/100) |
+| Form check: kinds of personal data you submit (email, phone, name, address…), never values | Done | unit + integration tests; real Chrome run of the content script not yet done |
+| Data Lineage: data-flow graph per website (you → site → companies, with what you entered) | Done | checked in the browser with synthetic data |
+| Incidents page: email and password leak checks | Done | browser check (email check off without key) |
+| AI Intelligence redesign with charts | Done | browser check |
 
 ## Test results (last run)
 
-- Backend integration 55/55 · unit 28/28 · ML engine 7/7 · extension 5/5 · desktop 6/6 · shared 4/4 · `npm audit` 0 vulnerabilities
-- Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
+- Backend integration 78/78 · unit 28/28 · ML engine 12/12 · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
+- Policy reader eval (40 hand-written sentences, sanity check, not a benchmark): rules precision 1.0 / recall 0.76; Groq LLM precision 1.0 / recall 0.85
 
 ## Open questions for the owner
 
-- AI-based policy reading: no `LLM_API_KEY` set, so policy reading uses keyword rules. Needs a provider choice and key.
+- 25-feature proposal (docs/PROPOSAL_25_FEATURES.md): waiting for approval and build order.
+
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
-- Item 2 (seeing which personal data sites collect) and DPDPA mapping: plan proposed, awaiting the owner's go-ahead.
+- Legacy enterprise rows are hidden, not deleted; delete them?
 
 ## Known limits
 
 - Tracker list is small and hand-curated; unlisted domains are "unclassified", not safe.
 - Extension sees destinations only, not what was sent; HTTPS contents are never visible.
-- Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed), no installer.
+- Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed). Installer is unsigned, so Windows SmartScreen warns.
 - Anomaly ranking has no labelled data, so no accuracy figure; needs at least 8 actor-days.
-- No live push (Socket.IO) yet; no automated UI tests.
+- Safety score is a heuristic (safety-v1), not a security audit. Form check sees kinds, not whether a tracker actually received them (shown as inferred).
+- After updating the extension, it must be reloaded in chrome://extensions.
+- No automated UI tests.
+- Groq free tier allows 8,000 tokens a minute, so a long policy takes 20 s to 2 min; past 120 sentences or the time budget, the rest is read by the keyword rules (the report says so). Policy text is sent to Groq; nothing personal is.
+- The ML engine window started by start.bat must be restarted to pick up the LLM.
+- User panel sign-in is simulated (code shown on screen), and the start screen tells anyone whether an email is a customer; fine for synthetic data, not for real users.
 
 ## How to run
 
-`start.bat` (Docker, ML engine on 8100, seed app on 8000 with live reporting, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`.
+`start.bat` (Docker, ML engine on 8100, seed app on 8000 with live reporting, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`, or build the installer with `npm run dist -w @wimd/desktop`.
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Proposal for 25 new features and a more useful AI (not built) |
+| 2026-12-20 | New visual design for the website and desktop app; app icon (D59) |
+| 2026-12-20 | Windows installer for the desktop app (D58) |
+| 2026-12-20 | Policy reader uses Groq LLM with rules fallback (D57) |
+| 2026-12-20 | Per-customer data trace in Data Lineage (D56) |
+| 2026-12-20 | Customer user panel with deletion requests and simulated breach emails (D55, migration 0012); DPDPA map moved into Overview |
+| 2026-12-20 | Delete a person from the seed app (D54, migration 0011); DPDPA page; Websites page redesign; spacing between cards on every page |
+| 2026-12-20 | Extension safety score, warning and form check; per-website data-flow graph; leak checks on Incidents; AI page with charts (D52, D53) |
+| 2026-12-20 | Live updates over Socket.IO; Seed Data page |
 | 2026-12-20 | Single-user: enterprise mode removed; seed app moved to your account and reporting live; start.bat starts it |
 | 2026-12-20 | Removed consent, erasure and retention (code, tables via migration 0008, tests, pages); seed hook now telemetry only |
 | 2026-12-20 | ML engine: clearer "not running" message, health check on the AI page, `npm run dev:ml`; engine reads its token from `.env` |

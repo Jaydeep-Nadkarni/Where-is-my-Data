@@ -1,4 +1,61 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
-:root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+/* Design tokens (D59). The neutral scale is a cool "ink" palette that replaces Tailwind's zinc everywhere, so every
+   page shares one look. The brand accent is a calm blue used for primary actions, focus and the active nav item. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-zinc-50: #f4f6fb;
+  --color-zinc-100: #e6eaf3;
+  --color-zinc-200: #cbd2e1;
+  --color-zinc-300: #a8b1c6;
+  --color-zinc-400: #8691a9;
+  --color-zinc-500: #646f88;
+  --color-zinc-600: #48526b;
+  --color-zinc-700: #2f374f;
+  --color-zinc-800: #1f2539;
+  --color-zinc-900: #141a2b;
+  --color-zinc-950: #0a0d18;
+
+  --color-brand-300: #a9c1ff;
+  --color-brand-400: #7fa3ff;
+  --color-brand-500: #5b86ff;
+  --color-brand-600: #4469e6;
+  --color-brand-700: #3552bf;
+}
+
+:root { color-scheme: dark; }
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body {
+  font-feature-settings: "cv11", "ss01";
+  background:
+    radial-gradient(1200px 500px at 15% -10%, rgb(91 134 255 / 0.07), transparent 60%),
+    var(--color-zinc-950);
+  background-attachment: fixed;
+}
+::selection { background: rgb(91 134 255 / 0.35); }
+:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; border-radius: 6px; }
+
+/* Quiet scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--color-zinc-700) transparent; }
+
+/* Surfaces */
+.surface {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 40%), rgb(20 26 43 / 0.72);
+  border: 1px solid var(--color-zinc-800);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(6px);
+}
+
+/* React Flow in the ink palette */
+.react-flow__controls { box-shadow: none; border: 1px solid var(--color-zinc-800); border-radius: 8px; overflow: hidden; }
+.react-flow__controls-button { background: var(--color-zinc-900); border-bottom: 1px solid var(--color-zinc-800); fill: var(--color-zinc-300); }
+.react-flow__controls-button:hover { background: var(--color-zinc-800); }
+
+@keyframes wimd-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.page-in { animation: wimd-in 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }

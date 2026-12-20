@@ -3,6 +3,7 @@ import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileSearch } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
+import { PolicyInsights } from '../components/AiNotes.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, ErrorBox, Input, Loading, Page, Table, fmtDate } from '../components/ui.jsx';
 
@@ -56,9 +57,9 @@ function Report() {
   if (d.error) return <Page title="Policy report"><ErrorBox error={d.error} /></Page>;
   const { report: r, comparison: c } = d.data;
   return (
-    <Page title={`Privacy policy: ${d.data.site}`} subtitle={<a className="text-sky-400" href={r.source_url} target="_blank" rel="noopener noreferrer">{r.source_url}</a>}
+    <Page title={`Privacy policy: ${d.data.site}`} subtitle={<a className="text-brand-400" href={r.source_url} target="_blank" rel="noopener noreferrer">{r.source_url}</a>}
       actions={<Button variant="secondary" icon={ArrowLeft} onClick={() => nav('..')}>Back</Button>}>
-      <p className="text-xs text-zinc-500"><Badge tone="amber">Unverified</Badge> These are statements in the policy, matched by rules ({r.method}). They say what the company claims, not what it does. Document SHA-256 <code>{r.document_sha256.slice(0, 16)}…</code>, analysed {fmtDate(d.data.created_at)}.</p>
+      <p className="text-xs text-zinc-500"><Badge tone="amber">Unverified</Badge> These are statements in the policy, found by {r.method === 'rules-v1' ? 'keyword rules' : 'an LLM'} ({r.method}){r.method_note ? `; ${r.method_note}` : ''}. They say what the company claims, not what it does. Document SHA-256 <code>{r.document_sha256.slice(0, 16)}…</code>, analysed {fmtDate(d.data.created_at)}.</p>
       <Card title="Declared vs observed">
         <p className="text-sm text-zinc-400">{c.basis}.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -69,6 +70,7 @@ function Report() {
         {c.expected_clauses_missing.length > 0 && <p className="mt-3 text-sm text-amber-200">Trackers were observed, but no sentence matched: {c.expected_clauses_missing.map(label).join(', ')}.</p>}
         <p className="mt-3 text-xs text-zinc-500">{c.caveat}</p>
       </Card>
+      <PolicyInsights base={base} id={id} />
       <div className="grid gap-4 lg:grid-cols-2">
         {Object.entries(r.claims).map(([cat, claims]) => (
           <Card key={cat} title={label(cat)} right={claims.length ? <Badge tone="sky">{claims.length} found</Badge> : <Badge>not found</Badge>}>

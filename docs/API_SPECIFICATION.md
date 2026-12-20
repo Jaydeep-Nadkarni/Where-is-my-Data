@@ -89,9 +89,23 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 | DELETE | `/tenants/{id}/devices/{deviceId}` | admin+ | revoke |
 | POST | `/devices/enrol` | none (code) | `{code,name,kind}` → device token; rate-limited |
 | GET | `/device/me` | device token | |
-| POST | `/device/connections` | device token (extension) | `{connections:[{day,page_host,request_host,request_type,count,first_seen,last_seen}]}` max 500; server classifies |
-| GET | `/tenants/{id}/websites?days=` | analyst+ | site summary, tracker categories (evidence level 1) |
-| GET | `/tenants/{id}/websites/{site}` | analyst+ | destinations for one site |
+| POST | `/device/connections` | device token (extension) | `{connections:[{day,page_host,request_host,request_type,count,first_seen,last_seen,insecure?}]}` max 500; server classifies |
+| POST | `/tenants/{id}/subjects/{ref}/delete` | owner | `{confirm}` must equal ref; deletes the person from all seed storage, returns per-storage results and signed receipt |
+| GET | `/tenants/{id}/deletions`, `/deletions/{id}`, `/deletions/{id}/verify` | owner | history, detail, receipt signature check |
+| GET | `/tenants/{id}/seed-people?q=&offset=&limit=` | owner | seed customers: id, name, city, erased, orders |
+| GET | `/tenants/{id}/subjects/{ref}/trace` | owner | `stored[]`, `flows[]`, `accesses[]`, `incidents[]`, `messages[]`, `requests[]`, `deletions[]` with evidence labels |
+| POST | `/portal/auth/start` | none, rate-limited | `{email}` → `{simulated:true, sent_to (masked), code, expires_in_seconds}`; 404 unless exactly one seed user has the email |
+| POST | `/portal/auth/verify` | none, rate-limited | `{email, code}` → sets `wimd_portal` cookie, returns `{csrf_token}`; 401 on wrong/expired code (5 tries) |
+| GET | `/portal/me` | panel cookie | own profile, orders, tickets, `stored_in`, requests, messages, fresh `csrf_token` |
+| POST | `/portal/requests` | panel cookie + `X-Portal-CSRF` | `{kind:'deletion', reason?}` → 201 with `due_at` (90 days); 409 if one is open |
+| POST | `/portal/requests/{id}/withdraw`, `/portal/messages/{id}/read`, `/portal/auth/logout` | panel cookie + `X-Portal-CSRF` | |
+| GET | `/tenants/{id}/subject-requests` | owner | customer requests, pending first |
+| POST | `/tenants/{id}/subject-requests/{rid}/decide` | owner | `{decision:'approve', confirm: ref}` runs the deletion, or `{decision:'reject', note}`; customer gets an inbox message |
+| POST | `/tenants/{id}/incidents/{iid}/notify` | owner | simulated breach notice to each affected person; 409 unless the incident was confirmed; once per person |
+| GET | `/tenants/{id}/incidents/{iid}/notifications` | owner | `{sent, read}` |
+| POST | `/device/forms` | device token (extension) | `{forms:[{day,page_host,action_host,kinds[],secure,trackers_present[],count,first_seen,last_seen}]}` max 200; kinds from DATA_KINDS; no values accepted |
+| GET | `/tenants/{id}/websites?days=` | owner | site summary with `safety` and `form_kinds` per site, tracker categories, `forms` (kind → sites) |
+| GET | `/tenants/{id}/websites/{site}` | owner | destinations, `safety`, `forms` (kinds, destination, HTTPS, trackers present) for one site |
 | GET | `/tenants/{id}/breach-check` | viewer+ | which checks are enabled |
 | POST | `/tenants/{id}/breach-check/email` | viewer+ | `{consent:true}`; own account email only; HIBP |
 | GET | `/tenants/{id}/breach-check/password-range/{prefix}` | viewer+ | 5 hex chars → Pwned Passwords range (text) |

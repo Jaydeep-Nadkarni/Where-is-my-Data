@@ -24,6 +24,8 @@ export function requireAuth() {
 export function requireCsrf() {
   return (req, _res, next) => {
     if (!UNSAFE.has(req.method) || !req.auth) return next();
+    // The user panel has its own session and CSRF token (portal.routes.js); an admin cookie in the same browser must not block it.
+    if (req.path.startsWith('/portal/') || req.originalUrl.startsWith('/api/v1/portal/')) return next();
     if (!safeEqual(req.get('x-csrf-token') ?? '', req.auth.csrfToken)) return next(forbidden('Missing or invalid CSRF token'));
     next();
   };

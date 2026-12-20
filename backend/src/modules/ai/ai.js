@@ -55,7 +55,7 @@ export function createAiService({ pool, audit, mlUrl, mlToken, fetchImpl = fetch
     if (!mlUrl || !mlToken) throw new AppError(503, 'ml_engine_not_configured', 'ML engine is not configured: set ML_ENGINE_URL and ML_ENGINE_TOKEN');
     let res;
     try {
-      res = await fetchImpl(new URL(path, mlUrl), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${mlToken}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+      res = await fetchImpl(new URL(path, mlUrl), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${mlToken}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(path === '/policy/analyse' ? 150_000 : 30_000) }); // LLM policy reading can take a while
     } catch { throw unavailable(`ML engine is not running at ${mlUrl}. Start it with start.bat or "npm run dev:ml".`); }
     const json = await res.json().catch(() => null);
     if (res.status === 422) throw new AppError(422, 'policy_rejected', String(json?.detail ?? 'ML engine refused the input'));
@@ -109,12 +109,21 @@ export function createAiService({ pool, audit, mlUrl, mlToken, fetchImpl = fetch
     return r ? { id: r.id, created_at: r.created_at, window_days: r.window_days, ...r.result } : null;
   });
 
+  // Engine health, including whether the optional LLM policy reader is configured (no key is ever returned).
+  async function health() {
+    if (!mlUrl) return null;
+    try {
+      const r = await fetchImpl(new URL('/health', mlUrl), { signal: AbortSignal.timeout(2000) });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  }
+
   async function reachable() {
     if (!mlUrl) return false;
     try { return (await fetchImpl(new URL('/health', mlUrl), { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
   }
 
-  return { analysePolicy, listPolicies, getPolicy, runAnomaly, latestAnomaly, reachable, configured: Boolean(mlUrl && mlToken) };
+  return { analysePolicy, listPolicies, getPolicy, runAnomaly, latestAnomaly, reachable, health, configured: Boolean(mlUrl && mlToken) };
 }
 
 const PolicyBody = z.object({ url: z.url({ protocol: /^https?$/ }).max(2000), site: z.string().max(253).regex(/^[a-z0-9.-]+$/).optional() }).strict();
@@ -125,7 +134,11 @@ export function aiRoutes({ tenantsService, ai, rateLimiter }) {
   const r = Router();
   const scoped = (perm) => [requireAuth(), tenantContext(tenantsService), requirePermission(perm)];
   const limit = rateLimiter.middleware([{ name: 'ml', key: (req) => req.auth?.user.id, limit: 20, windowMs: 60_000 }]);
-  r.get('/tenants/:tenantId/ai/status', ...scoped('tenant.read'), async (req, res) => res.json({ ml_engine_configured: ai.configured, ml_engine_reachable: await ai.reachable(), policy_method: 'rules-v1', anomaly_model: 'IsolationForest', llm: false }));
+  r.get('/tenants/:tenantId/ai/status', ...scoped('tenant.read'), async (req, res) => {
+    const h = await ai.health();
+    const llm = h?.llm?.enabled ? { provider: h.llm.provider, model: h.llm.model } : null;
+    res.json({ ml_engine_configured: ai.configured, ml_engine_reachable: Boolean(h), policy_method: h?.extraction ?? 'rules-v1', policy_fallback: 'rules-v1', anomaly_model: 'IsolationForest', llm });
+  });
   r.get('/tenants/:tenantId/policies', ...scoped('websites.read'), async (req, res) => res.json({ reports: await ai.listPolicies(req.ctx) }));
   r.post('/tenants/:tenantId/policies', ...scoped('websites.read'), limit, validate({ body: PolicyBody }), async (req, res) => res.status(201).json(await ai.analysePolicy(req.ctx, req.valid.body)));
   r.get('/tenants/:tenantId/policies/:id', ...scoped('websites.read'), validate({ params: IdParams }), async (req, res) => res.json(await ai.getPolicy(req.ctx, req.valid.params.id)));

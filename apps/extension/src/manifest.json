@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Where is my Data?",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Shows which companies the websites you visit connect to, scores each site and warns you on risky ones. Records hostnames and the kinds of personal data you submit in forms, never their values, page contents, URL paths or headers.",
   "minimum_chrome_version": "116",
   "permissions": ["webRequest", "storage", "alarms", "activeTab", "scripting"],
