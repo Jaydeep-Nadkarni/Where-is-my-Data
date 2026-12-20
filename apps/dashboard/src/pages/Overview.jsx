@@ -14,7 +14,7 @@ export default function Overview() {
   if (error) return <Page title="Overview"><ErrorBox error={error} /></Page>;
   const openIncidents = sum(o.incidents.open_by_severity);
   return (
-    <Page title="Overview" subtitle={`${tenant.name} · ${tenant.mode} workspace · live counts from the governance database (${new Date(o.generated_at).toLocaleTimeString()})`}>
+    <Page title="Overview" subtitle={`Live counts from your database (${new Date(o.generated_at).toLocaleTimeString()})`}>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Stat label="Storage locations" value={o.assets.total} hint={o.integration.registered ? 'seed app registered' : 'no integration registered'} icon={Database} />
         <Stat label="Data subjects" value={o.subjects.known} hint="people seen in seed app events" icon={Users} />

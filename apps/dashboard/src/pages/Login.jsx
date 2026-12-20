@@ -24,7 +24,7 @@ export default function Login({ onDone }) {
     <div className="flex min-h-screen items-center justify-center p-6">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border border-zinc-800 bg-zinc-900/60 p-6">
         <div className="flex items-center gap-2 text-lg font-semibold"><Database size={20} />Where is my Data?</div>
-        <p className="text-sm text-zinc-400">{mode === 'login' ? 'Sign in to your workspace.' : 'Create an account. A personal workspace is created for you.'}</p>
+        <p className="text-sm text-zinc-400">{mode === 'login' ? 'Sign in to see where your data goes.' : 'Create your account.'}</p>
         {mode === 'register' && <label className="block text-sm">Name<Input className="mt-1" value={f.display_name} onChange={set('display_name')} required maxLength={100} /></label>}
         <label className="block text-sm">Email<Input className="mt-1" type="email" autoComplete="username" value={f.email} onChange={set('email')} required /></label>
         <label className="block text-sm">Password<Input className="mt-1" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={12} value={f.password} onChange={set('password')} required /></label>

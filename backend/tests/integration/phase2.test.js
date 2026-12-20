@@ -10,11 +10,8 @@ before(async () => { env = await bootstrap(); });
 after(async () => { await env?.close(); });
 
 const API = '/api/v1';
-const enterprise = async (u, name = 'Acme') => {
-  const r = await u.c.post(`${API}/tenants`, { name, mode: 'enterprise' });
-  assert.equal(r.status, 201, JSON.stringify(r.body));
-  return r.body;
-};
+// Single-user product (D51): every test user works in its own personal space.
+const enterprise = async (u) => u.personalTenant;
 const envelope = (over = {}) => ({
   event_id: randomUUID(), source: 'seed_hook', type: 'seed.user_read', occurred_at: new Date().toISOString(),
   actor: { type: 'staff', id: 'staff_1', verified: true }, evidence_level: 3, payload: { user_id: 'user_402', rows: 1 }, ...over,
@@ -85,13 +82,15 @@ describe('authentication', () => {
 
   test('CSRF token and Origin are required for state-changing requests', async () => {
     const u = await newUser(env.url, 'csrf');
-    let r = await u.c.post(`${API}/tenants`, { name: 'NoToken', mode: 'enterprise' }, { 'x-csrf-token': '' });
+    const path = `${API}/tenants/${u.personalTenant.id}/service-tokens`;
+    const body = { name: 'csrf check', source: 'seed_hook' };
+    let r = await u.c.post(path, body, { 'x-csrf-token': '' });
     assert.equal(r.status, 403);
-    r = await u.c.post(`${API}/tenants`, { name: 'WrongToken', mode: 'enterprise' }, { 'x-csrf-token': 'not-the-token' });
+    r = await u.c.post(path, body, { 'x-csrf-token': 'not-the-token' });
     assert.equal(r.status, 403);
-    r = await u.c.post(`${API}/tenants`, { name: 'EvilOrigin', mode: 'enterprise' }, { origin: 'https://evil.example' });
+    r = await u.c.post(path, body, { origin: 'https://evil.example' });
     assert.equal(r.status, 403);
-    r = await u.c.post(`${API}/tenants`, { name: 'Good', mode: 'enterprise' }, { origin: 'http://localhost:5173' });
+    r = await u.c.post(path, body, { origin: 'http://localhost:5173' });
     assert.equal(r.status, 201);
   });
 
@@ -112,46 +111,28 @@ describe('tenants and roles', () => {
     const a = await newUser(env.url, 'alice');
     const b = await newUser(env.url, 'bob');
     const t = await enterprise(a);
-    for (const p of [`/tenants/${t.id}`, `/tenants/${t.id}/audit/events`, `/tenants/${t.id}/audit/verify`, `/tenants/${t.id}/events`, `/tenants/${t.id}/members`]) {
+    for (const p of [`/tenants/${t.id}`, `/tenants/${t.id}/audit/events`, `/tenants/${t.id}/audit/verify`, `/tenants/${t.id}/events`]) {
       assert.equal((await b.c.get(API + p)).status, 404, p);
     }
-    assert.equal((await b.c.get(`${API}/tenants/${a.personalTenant.id}`)).status, 404);
     assert.equal((await b.c.get(`${API}/tenants/not-a-uuid`)).status, 404);
-    assert.equal((await b.c.post(`${API}/tenants/${t.id}/members`, { email: b.email, role: 'owner' })).status, 404, 'cannot add self to foreign tenant');
+    assert.equal((await b.c.post(`${API}/tenants/${t.id}/service-tokens`, { name: 'x', source: 'seed_hook' })).status, 404, 'cannot act in a foreign space');
   });
 
-  test('role hierarchy is enforced', async () => {
-    const owner = await newUser(env.url, 'owner');
-    const admin = await newUser(env.url, 'admin');
-    const viewer = await newUser(env.url, 'viewer');
-    const t = await enterprise(owner, 'Roles Ltd');
-    assert.equal((await owner.c.post(`${API}/tenants/${t.id}/members`, { email: admin.email, role: 'admin' })).status, 201);
-    assert.equal((await admin.c.post(`${API}/tenants/${t.id}/members`, { email: viewer.email, role: 'viewer' })).status, 201);
-    assert.equal((await owner.c.post(`${API}/tenants/${t.id}/members`, { email: viewer.email, role: 'viewer' })).status, 409, 'already a member');
-
-    assert.equal((await viewer.c.get(`${API}/tenants/${t.id}`)).status, 200);
-    assert.equal((await viewer.c.get(`${API}/tenants/${t.id}/members`)).status, 403);
-    assert.equal((await viewer.c.get(`${API}/tenants/${t.id}/audit/events`)).status, 403);
-    assert.equal((await viewer.c.post(`${API}/tenants/${t.id}/audit/checkpoints`)).status, 403);
-    assert.equal((await viewer.c.del(`${API}/tenants/${t.id}/members/${admin.user.id}`)).status, 403);
-
-    assert.equal((await admin.c.patch(`${API}/tenants/${t.id}/members/${viewer.user.id}`, { role: 'admin' })).status, 403, 'admin cannot create admins');
-    assert.equal((await admin.c.patch(`${API}/tenants/${t.id}/members/${owner.user.id}`, { role: 'viewer' })).status, 403, 'admin cannot demote owner');
-    assert.equal((await admin.c.patch(`${API}/tenants/${t.id}/members/${viewer.user.id}`, { role: 'analyst' })).status, 200);
-    assert.equal((await viewer.c.get(`${API}/tenants/${t.id}/audit/events`)).status, 200, 'analyst can read audit');
-
-    assert.equal((await owner.c.patch(`${API}/tenants/${t.id}/members/${owner.user.id}`, { role: 'admin' })).status, 409, 'last owner kept');
-    assert.equal((await owner.c.del(`${API}/tenants/${t.id}/members/${owner.user.id}`)).status, 409);
-    assert.equal((await viewer.c.del(`${API}/tenants/${t.id}/members/${viewer.user.id}`)).status, 204, 'members may leave');
-    assert.equal((await viewer.c.get(`${API}/tenants/${t.id}`)).status, 404);
-  });
-
-  test('personal workspaces stay single-member and cannot hold service tokens', async () => {
+  test('single-user: no workspace creation, no members, enterprise rows hidden', async () => {
     const a = await newUser(env.url, 'solo');
     const b = await newUser(env.url, 'other');
-    assert.equal((await a.c.post(`${API}/tenants/${a.personalTenant.id}/members`, { email: b.email, role: 'viewer' })).status, 409);
-    assert.equal((await a.c.post(`${API}/tenants/${a.personalTenant.id}/service-tokens`, { name: 'x', source: 'seed_hook' })).status, 409);
-    assert.equal((await a.c.post(`${API}/tenants`, { name: 'Second personal', mode: 'personal' })).status, 422);
+    assert.equal((await a.c.post(`${API}/tenants`, { name: 'Second', mode: 'enterprise' })).status, 404);
+    assert.equal((await a.c.post(`${API}/tenants/${a.personalTenant.id}/members`, { email: b.email, role: 'viewer' })).status, 404);
+    // A legacy enterprise workspace (created before D51) is neither listed nor reachable.
+    const db = env.ownerPool;
+    await db.query('ALTER TABLE tenants DROP CONSTRAINT tenants_personal_only');
+    const legacy = await db.query("INSERT INTO tenants (name, mode, created_by) VALUES ('Legacy', 'enterprise', $1) RETURNING id", [a.user.id]);
+    await db.query("ALTER TABLE tenants ADD CONSTRAINT tenants_personal_only CHECK (mode = 'personal') NOT VALID");
+    await db.query("INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1, $2, 'owner')", [legacy.rows[0].id, a.user.id]);
+    await assert.rejects(db.query("INSERT INTO tenants (name, mode, created_by) VALUES ('New', 'enterprise', $1)", [a.user.id]), /tenants_personal_only/);
+    const me = (await a.c.get(`${API}/auth/me`)).body;
+    assert.deepEqual(me.tenants.map((t) => t.mode), ['personal']);
+    assert.equal((await a.c.get(`${API}/tenants/${legacy.rows[0].id}`)).status, 404);
   });
 });
 
@@ -209,7 +190,7 @@ describe('audit chain', () => {
   test('detects modified content', async () => {
     const owner = await newUser(env.url, 'tamper1');
     const t = await enterprise(owner, 'Tamper One');
-    await tamper(`UPDATE audit_events SET details = '{"mode":"personal"}' WHERE tenant_id = $1 AND seq = 1`, [t.id]);
+    await tamper(`UPDATE audit_events SET details = '{"mode":"tampered"}' WHERE tenant_id = $1 AND seq = 1`, [t.id]);
     const v = (await owner.c.get(`${API}/tenants/${t.id}/audit/verify`)).body;
     assert.equal(v.valid, false);
     assert.deepEqual(v.problems[0], { seq: 1, reason: 'content_modified' });

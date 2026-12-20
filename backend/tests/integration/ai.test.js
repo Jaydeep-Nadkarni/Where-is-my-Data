@@ -30,7 +30,7 @@ before(async () => {
   for (let i = 0; i < 60; i += 1) { try { if ((await fetch(`${ML}/health`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 250)); }
   env = await bootstrap({ configOver: { mlEngineUrl: ML, mlEngineToken: 'itest-token' }, mlFetch });
   owner = await newUser(env.url, 'aiowner');
-  const t = (await owner.c.post(`${API}/tenants`, { name: 'AI Shop', mode: 'enterprise' })).body;
+  const t = owner.personalTenant;
   base = `${API}/tenants/${t.id}`;
   token = (await owner.c.post(`${base}/service-tokens`, { name: 'hook', source: 'seed_hook' })).body.token;
 });

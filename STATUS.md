@@ -9,7 +9,9 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Area | State | How it was checked |
 | --- | --- | --- |
-| Backend foundation (auth, workspaces, roles, row-level isolation, tamper-evident audit log) | Done | integration tests |
+| Backend foundation (auth, one personal space per account, row-level isolation, tamper-evident audit log) | Done | integration tests |
+| Single-user: enterprise mode, workspace switcher, members removed (D51) | Done | integration test: no creation, legacy rows hidden |
+| Seed app connected to your account, reporting live (hook on) | Done | event from a real seed request arrived in your space |
 | Consent management, erasure, retention | **Removed** at the owner's request (D50); competition consent/erasure criteria no longer met | restorable from git |
 | Data discovery and storage lineage for the seed app (read-only) | Done | integration tests |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
@@ -22,7 +24,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Test results (last run)
 
-- Backend integration 56/56 (consent and erasure suites removed) · unit 28/28 · ML engine 7/7 · extension 5/5 · desktop 6/6 · shared 4/4 · `npm audit` 0 vulnerabilities
+- Backend integration 55/55 · unit 28/28 · ML engine 7/7 · extension 5/5 · desktop 6/6 · shared 4/4 · `npm audit` 0 vulnerabilities
 - Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
 
 ## Open questions for the owner
@@ -42,12 +44,13 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## How to run
 
-`start.bat` (Docker, ML engine on 8100, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`.
+`start.bat` (Docker, ML engine on 8100, seed app on 8000 with live reporting, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`.
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Single-user: enterprise mode removed; seed app moved to your account and reporting live; start.bat starts it |
 | 2026-12-20 | Removed consent, erasure and retention (code, tables via migration 0008, tests, pages); seed hook now telemetry only |
 | 2026-12-20 | ML engine: clearer "not running" message, health check on the AI page, `npm run dev:ml`; engine reads its token from `.env` |
 | 2026-12-20 | Added this STATUS.md and the rule to keep it updated |

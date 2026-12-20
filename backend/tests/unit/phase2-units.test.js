@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { canonicalJson, recordHash, verifyRows, GENESIS_HASH, loadSigner, checkpointPayload, normaliseDetails } from '../../src/modules/audit/chain.js';
 import { hashPassword, verifyPassword, needsRehash } from '../../src/modules/auth/password.js';
-import { can, canAssign, atLeast } from '../../src/modules/tenants/rbac.js';
+import { can, atLeast } from '../../src/modules/tenants/rbac.js';
 import { parseCookies, safeEqual } from '../../src/utils/tokens.js';
 
 const FAST = { N: 2 ** 12, r: 8, p: 1 };
@@ -71,13 +71,8 @@ test('role model', () => {
   assert.equal(atLeast('viewer', 'bogus'), false);
   assert.equal(can('analyst', 'audit.read'), true);
   assert.equal(can('viewer', 'audit.read'), false);
-  assert.equal(can('admin', 'members.manage'), true);
+  assert.equal(can('admin', 'devices.manage'), true);
   assert.throws(() => can('owner', 'nope'));
-  assert.equal(canAssign('admin', 'analyst'), true);
-  assert.equal(canAssign('admin', 'admin'), false);
-  assert.equal(canAssign('admin', 'owner'), false);
-  assert.equal(canAssign('owner', 'owner'), true);
-  assert.equal(canAssign('analyst', 'viewer'), false);
 });
 
 test('cookie parsing and constant-time compare', () => {

@@ -7,8 +7,6 @@ export const PERMISSIONS = Object.freeze({
   'tenant.read': 'viewer',
   'audit.read': 'analyst',
   'events.read': 'analyst',
-  'members.read': 'admin',
-  'members.manage': 'admin',
   'service_tokens.manage': 'admin',
   'audit.checkpoint': 'admin',
   'lineage.read': 'analyst',
@@ -27,9 +25,3 @@ export function can(role, permission) {
   return atLeast(role, min);
 }
 
-// Who may assign or change a role. Admins manage analysts and viewers; only owners touch admins and owners.
-export function canAssign(actorRole, targetRole) {
-  if (actorRole === 'owner') return true;
-  if (actorRole === 'admin') return targetRole === 'analyst' || targetRole === 'viewer';
-  return false;
-}

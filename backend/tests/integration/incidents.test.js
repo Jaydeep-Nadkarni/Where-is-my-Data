@@ -29,7 +29,7 @@ const incidentsBy = async (rule) => (await owner.c.get(`${base}/incidents?limit=
 before(async () => {
   env = await bootstrap();
   owner = await newUser(env.url, 'incowner');
-  tenant = (await owner.c.post(`${API}/tenants`, { name: 'Seed Shop', mode: 'enterprise' })).body;
+  tenant = owner.personalTenant;
   base = `${API}/tenants/${tenant.id}`;
   token = (await owner.c.post(`${base}/service-tokens`, { name: 'seed hook', source: 'seed_hook' })).body.token;
   seed = copySeed();
@@ -132,7 +132,7 @@ describe('false positives and edge cases', () => {
   test('events are processed once; other tenants see nothing', async () => {
     assert.equal((await detect()).processed, 0);
     const other = await newUser(env.url, 'incother');
-    const t2 = (await other.c.post(`${API}/tenants`, { name: 'Other', mode: 'enterprise' })).body;
+    const t2 = other.personalTenant;
     assert.deepEqual((await other.c.get(`${API}/tenants/${t2.id}/incidents`)).body.incidents, []);
     const any = (await incidentsBy('bulk_export'))[0];
     assert.equal((await other.c.get(`${API}/tenants/${t2.id}/incidents/${any.id}`)).status, 404);
@@ -140,18 +140,12 @@ describe('false positives and edge cases', () => {
 });
 
 describe('lifecycle and drafts', () => {
-  test('human-only lifecycle with role checks, notes and audit', async () => {
+  test('human-only lifecycle with notes and audit', async () => {
     const inc = (await incidentsBy('bulk_export')).find((i) => i.resource === 'seed:users');
-    const analyst = await newUser(env.url, 'incanalyst');
-    await owner.c.post(`${base}/members`, { email: analyst.email, role: 'analyst' });
-    const viewer = await newUser(env.url, 'incviewer');
-    await owner.c.post(`${base}/members`, { email: viewer.email, role: 'viewer' });
+    const analyst = owner; // single-user product (D51): the owner makes every decision
     const move = (who, to, note) => who.c.post(`${base}/incidents/${inc.id}/transition`, note ? { to, note } : { to });
 
-    assert.equal((await viewer.c.get(`${base}/incidents`)).status, 403);
-    assert.equal((await move(analyst, 'CONFIRMED', 'x')).status, 403);   // decision needs admin
     assert.equal((await move(analyst, 'TRIAGE')).status, 200);
-    assert.equal((await move(analyst, 'RESOLVED', 'x')).status, 403);
     assert.equal((await move(owner, 'CONFIRMED', 'skip')).status, 409);  // must investigate first
     assert.equal((await move(analyst, 'INVESTIGATING')).status, 200);
 
