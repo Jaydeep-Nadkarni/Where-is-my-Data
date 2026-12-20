@@ -195,3 +195,23 @@ describe('overview', () => {
     assert.ok(o.events.last_24h > 0);
   });
 });
+
+describe('seed data view', () => {
+  test('owner can page through every storage location read-only; others cannot', async () => {
+    const before = (await import('node:fs')).readFileSync(`${seed.dir}/shop.db`);
+    for (const a of (await owner.c.get(`${base}/assets`)).body.assets) {
+      const r = await owner.c.get(`${base}/seed-data/${a.key}?limit=5`);
+      assert.equal(r.status, 200, a.key);
+      assert.ok(r.body.total > 0 && r.body.rows.length <= 5, a.key);
+    }
+    const users = (await owner.c.get(`${base}/seed-data/sqlite.users?offset=400&limit=500`)).body;
+    assert.equal(users.total, 500);
+    assert.equal(users.rows.length, 100);
+    assert.equal((await owner.c.get(`${base}/seed-data/sqlite.nope`)).status, 404);
+    assert.equal((await owner.c.get(`${base}/seed-data/..%2Fetc?limit=1`)).status, 422);
+    const other = await newUser(env.url, 'seedpeek');
+    assert.equal((await other.c.get(`${base}/seed-data/sqlite.users`)).status, 404);
+    assert.equal((await other.c.get(`${API}/tenants/${other.personalTenant.id}/seed-data/sqlite.users`)).status, 409, 'not connected');
+    assert.ok(before.equals((await import('node:fs')).readFileSync(`${seed.dir}/shop.db`)), 'shop.db unchanged');
+  });
+});

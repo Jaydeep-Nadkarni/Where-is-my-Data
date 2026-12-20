@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database,
+  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2,
 } from 'lucide-react';
 import { api } from './api.js';
 import { Loading } from './components/ui.jsx';
@@ -16,6 +16,7 @@ import Devices from './pages/Devices.jsx';
 import Security from './pages/Security.jsx';
 import Policies from './pages/Policies.jsx';
 import AiIntelligence from './pages/AiIntelligence.jsx';
+import SeedData from './pages/SeedData.jsx';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -26,6 +27,7 @@ const NAV = [
   { to: '/websites', label: 'Websites and Trackers', icon: Globe },
   { to: '/policies', label: 'Privacy Policies', icon: FileText },
   { to: '/lineage', label: 'Data Lineage', icon: Network },
+  { to: '/seed', label: 'Seed Data', icon: Table2 },
   { to: '/security', label: 'Security Monitoring', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: Siren },
   { to: '/ai', label: 'AI Intelligence', icon: Brain },
@@ -70,6 +72,7 @@ export default function App() {
             <Route path="/" element={<Overview />} />
             <Route path="/lineage/*" element={<Lineage />} />
             <Route path="/incidents/*" element={<Incidents />} />
+            <Route path="/seed" element={<SeedData />} />
             <Route path="/personal" element={<Personal />} />
             <Route path="/websites/*" element={<Websites />} />
             <Route path="/devices" element={<Devices />} />

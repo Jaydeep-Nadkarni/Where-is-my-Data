@@ -27,5 +27,11 @@ export function lineageRoutes({ tenantsService, lineage }) {
   r.post(t('/subjects/:subjectRef/discover'), ...scoped, requirePermission('lineage.read'), validate({ params: TS, body: Empty }), async (req, res) => {
     res.json(await lineage.discover(req.ctx, req.valid.params.subjectRef));
   });
+  r.get(t('/seed-data/:key'), ...scoped, requirePermission('lineage.manage'),
+    validate({ params: T.extend({ key: z.string().regex(/^[a-z_]+\.[a-z_]+$/).max(40) }), query: z.object({ offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(500).default(100) }).strict() }),
+    async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.json(await lineage.dump(req.ctx, req.valid.params.key, req.valid.query));
+    });
   return r;
 }

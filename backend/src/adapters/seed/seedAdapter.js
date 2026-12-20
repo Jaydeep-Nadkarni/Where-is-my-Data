@@ -161,7 +161,36 @@ export function createSeedAdapter({ rootDir }) {
     return { owners, unknown };
   }
 
+  // Read-only dump of one registered asset, for the owner's Seed Data view. Paged; never writes.
+  const SQLITE_TABLES = { 'sqlite.users': 'users', 'sqlite.orders': 'orders', 'sqlite.tickets': 'tickets', 'sqlite.marketing_list': 'marketing_list' };
+  const JSON_FILES = { 'export.orders': 'data/exports/orders_export_2026-11.json', 'backup.users': 'data/backups/users_backup_2026-10-31.json' };
+  const LOG_FILES = { 'log.app': 'logs/app.log', 'log.access': 'logs/access.log' };
+  const page = (rows, offset, limit) => ({ total: rows.length, rows: rows.slice(offset, offset + limit) });
+  const columnsOf = (rows) => [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  function dump(key, { offset = 0, limit = 100 } = {}) {
+    if (SQLITE_TABLES[key]) {
+      const t = SQLITE_TABLES[key];
+      return withDb(true, (d) => {
+        const total = Number(d.prepare(`SELECT count(*) AS n FROM ${t}`).get().n); // t comes from the fixed map above
+        const rows = d.prepare(`SELECT * FROM ${t} LIMIT ? OFFSET ?`).all(limit, offset).map((r) => ({ ...r }));
+        const columns = d.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+        return { kind: 'table', columns, total, rows };
+      });
+    }
+    if (LOG_FILES[key]) {
+      const lines = readFileSync(file(LOG_FILES[key]), 'utf8').split('\n').filter(Boolean).map((line, i) => ({ line: i + 1, text: line }));
+      return { kind: 'lines', columns: ['line', 'text'], ...page(lines, offset, limit) };
+    }
+    let rows;
+    if (JSON_FILES[key]) rows = readJson(JSON_FILES[key]);
+    else if (key === 'json.analytics') rows = analyticsFiles().flatMap((f) => readJson(f).map((e) => ({ file: f.split('/').pop(), ...e })));
+    else if (key === 'cache.session') rows = Object.entries(readJson('data/cache/session_cache.json')).map(([k, v]) => ({ key: k, ...v, cart: (v.cart ?? []).join(', ') }));
+    else return null;
+    const p = page(rows, offset, limit);
+    return { kind: 'json', columns: columnsOf(p.rows), ...p };
+  }
+
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, discover, assetExists, ownersOf, keys: Object.keys(finders) };
+  return { resolveIdentity, discover, dump, assetExists, ownersOf, keys: Object.keys(finders) };
 }
