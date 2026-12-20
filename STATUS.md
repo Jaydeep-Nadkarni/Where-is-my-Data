@@ -46,6 +46,8 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Open questions for the owner
 
+- 25-feature proposal (docs/PROPOSAL_25_FEATURES.md): waiting for approval and build order.
+
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
 - Legacy enterprise rows are hidden, not deleted; delete them?
@@ -71,6 +73,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Proposal for 25 new features and a more useful AI (not built) |
 | 2026-12-20 | New visual design for the website and desktop app; app icon (D59) |
 | 2026-12-20 | Windows installer for the desktop app (D58) |
 | 2026-12-20 | Policy reader uses Groq LLM with rules fallback (D57) |
