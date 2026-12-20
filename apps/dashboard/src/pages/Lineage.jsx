@@ -1,6 +1,6 @@
 // Data Lineage: where your data goes. Per website: you → the site → the companies it connects to,
 // with the kinds of personal data you entered there. Plus the seed app's storage lineage.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, MarkerType, ReactFlow } from '@xyflow/react';
 import { Globe, Search, User } from 'lucide-react';
 import { api } from '../api.js';
@@ -14,7 +14,7 @@ const CAT = {
   customer_data: { color: '#e11d48', label: 'Data broker' }, analytics: { color: '#f59e0b', label: 'Analytics' }, tag_manager: { color: '#eab308', label: 'Tag manager' },
 };
 const node = (id, x, y, label, sub, color = '#3f3f46', width = 200) => ({
-  id, position: { x, y },
+  id, position: { x, y }, sourcePosition: 'right', targetPosition: 'left',
   data: { label: <div className="text-left"><div className="truncate text-xs font-medium">{label}</div>{sub && <div className="truncate text-[10px] text-zinc-400">{sub}</div>}</div> },
   style: { background: '#111113', color: '#e4e4e7', border: `1px solid ${color}`, borderLeft: `4px solid ${color}`, borderRadius: 8, width, padding: 8 },
 });
@@ -24,10 +24,14 @@ const edge = (id, source, target, { label, color = '#52525b', dashed = false, wi
   style: { stroke: color, strokeWidth: width, strokeDasharray: dashed ? '5 4' : undefined },
 });
 
+const FIT = { padding: 0.12, maxZoom: 1.2 };
 function Flow({ nodes, edges, height = 520 }) {
+  // Re-fit after the nodes are measured and whenever the graph changes (fitView alone can run before layout settles).
+  const rf = useRef(null);
+  useEffect(() => { const t = setTimeout(() => rf.current?.fitView(FIT), 80); return () => clearTimeout(t); }, [nodes]);
   return (
     <div className="rounded-lg border border-zinc-800 bg-zinc-950" style={{ height }}>
-      <ReactFlow nodes={nodes} edges={edges} fitView proOptions={{ hideAttribution: true }} nodesConnectable={false} minZoom={0.2}>
+      <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={FIT} onInit={(i) => { rf.current = i; }} proOptions={{ hideAttribution: true }} nodesConnectable={false} minZoom={0.2}>
         <Background color="#1f1f23" gap={20} /><Controls showInteractive={false} />
       </ReactFlow>
     </div>
@@ -128,7 +132,7 @@ function WebsiteFlows() {
       <div className="space-y-4">
         <Card title={site ? `How your data flows on ${site}` : 'How your data flows across the sites you visit'}
           right={site && det.data && <SafetyBadge safety={det.data.safety} />}>
-          {det.loading && site && !det.data ? <Loading /> : graph ? <Flow nodes={graph.nodes} edges={graph.edges} /> : <Empty>Nothing to show yet.</Empty>}
+          {det.loading && site && !det.data ? <Loading /> : graph ? <Flow key={site || "all"} nodes={graph.nodes} edges={graph.edges} /> : <Empty>Nothing to show yet.</Empty>}
           <Legend />
           <p className="mt-2 text-xs text-zinc-500">
             <Badge tone="sky">Level 1</Badge> solid lines are connections your browser made. <Badge tone="amber">Level 2</Badge> data kinds come from the form check on your device (values are never recorded);

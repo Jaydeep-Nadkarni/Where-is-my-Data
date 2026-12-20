@@ -34,7 +34,7 @@ export default function Personal() {
   );
 }
 
-function EmailCheck({ base, email, enabled, loading }) {
+export function EmailCheck({ base, email, enabled, loading }) {
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState({});
   const run = async () => { setState({ busy: true }); try { setState({ result: await api.post(`${base}/breach-check/email`, { consent: true }) }); } catch (e) { setState({ error: e }); } };
@@ -69,7 +69,7 @@ function EmailCheck({ base, email, enabled, loading }) {
   );
 }
 
-function PasswordCheck({ base }) {
+export function PasswordCheck({ base }) {
   const [pw, setPw] = useState('');
   const [state, setState] = useState({});
   const run = async (e) => {

@@ -30,7 +30,11 @@ Last updated: 2026-12-20 (end of Phase 8)
 | Breach detection: outbox worker, bulk-export and read-burst rules, incidents with evidence, exact affected subjects, human-only lifecycle, drafts | `backend/src/modules/incidents/`, migration 0004 | integration (`incidents.test.js`) on the real seed app |
 | Retention: schedules, simulated advance notice, expiry through the erasure workflow, legal hold | `backend/src/modules/retention/` | integration |
 
+| Safety score, warning, form check (D52, D53), migration 0010, `/device/forms`; dashboard data-flow graph per website, leak checks on Incidents, AI page charts | `packages/shared/src/{safety,forms}.js`, `apps/extension/src/{sw,content,popup}.js`, `backend/src/modules/{devices,websites}`, `apps/dashboard/src/pages/{Lineage,AiIntelligence,Incidents}.jsx` | shared 9/9, extension 7/7, integration 60/60; popup rendered with stubbed Chrome APIs; dashboard pages checked in the browser with a synthetic test account. Content script not yet run in real Chrome |
+
 ## Test results (2026-12-20)
+
+- Latest run (after D52/D53): backend unit 28/28, integration 60/60, shared 9/9, extension 7/7, desktop 6/6, schemas 5/5; dashboard builds; seed:verify pristine 20/20.
 
 - Phase 4 run (2026-12-20): unit backend 30/30, schemas 5/5; integration **60/60** (adds incidents 10); `npm audit` 0; seed:verify pristine 20/20. Mandatory 12–15 covered: bulk export detection, affected-subject accuracy (orders mapped to owners, checked against shop.db), repeated events merged, read burst, false positives, lifecycle with human confirmation, drafts.
 - Phase 3 run (2026-12-20): `npm test` backend 27/27, schemas 5/5; `npm run test:integration` **50/50** (infra 7, phase2 19, consent 8, erasure 16); `npm audit` 0 vulnerabilities; `npm run seed:verify` pristine 20/20 match, working copy differs only in `app.py` (the hook, by design).

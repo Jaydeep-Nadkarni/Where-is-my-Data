@@ -89,9 +89,10 @@ Base: `http://127.0.0.1:4000/api/v1`. JSON only (other body types get 415). Erro
 | DELETE | `/tenants/{id}/devices/{deviceId}` | admin+ | revoke |
 | POST | `/devices/enrol` | none (code) | `{code,name,kind}` → device token; rate-limited |
 | GET | `/device/me` | device token | |
-| POST | `/device/connections` | device token (extension) | `{connections:[{day,page_host,request_host,request_type,count,first_seen,last_seen}]}` max 500; server classifies |
-| GET | `/tenants/{id}/websites?days=` | analyst+ | site summary, tracker categories (evidence level 1) |
-| GET | `/tenants/{id}/websites/{site}` | analyst+ | destinations for one site |
+| POST | `/device/connections` | device token (extension) | `{connections:[{day,page_host,request_host,request_type,count,first_seen,last_seen,insecure?}]}` max 500; server classifies |
+| POST | `/device/forms` | device token (extension) | `{forms:[{day,page_host,action_host,kinds[],secure,trackers_present[],count,first_seen,last_seen}]}` max 200; kinds from DATA_KINDS; no values accepted |
+| GET | `/tenants/{id}/websites?days=` | owner | site summary with `safety` and `form_kinds` per site, tracker categories, `forms` (kind → sites) |
+| GET | `/tenants/{id}/websites/{site}` | owner | destinations, `safety`, `forms` (kinds, destination, HTTPS, trackers present) for one site |
 | GET | `/tenants/{id}/breach-check` | viewer+ | which checks are enabled |
 | POST | `/tenants/{id}/breach-check/email` | viewer+ | `{consent:true}`; own account email only; HIBP |
 | GET | `/tenants/{id}/breach-check/password-range/{prefix}` | viewer+ | 5 hex chars → Pwned Passwords range (text) |

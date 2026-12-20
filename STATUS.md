@@ -21,10 +21,17 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Personal breach check: email (HIBP) | Built, off | needs paid `HIBP_API_KEY`; tested against a stand-in only |
 | Desktop app (Electron) + Windows connection agent | Done | real run on the dev PC, revocation checked |
 | ML engine: policy reader (rules), observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
+| Live dashboard updates (Socket.IO, topic-only messages) | Done | integration tests (3) |
+| Seed Data page: everything the seed app stores, read-only, paged | Done | integration test |
+| Extension safety score (0–100, every deduction explained), toolbar badge, warning on sites under 50 | Done | unit tests; popup rendered with real canva.com connections (84/100) |
+| Form check: kinds of personal data you submit (email, phone, name, address…), never values | Done | unit + integration tests; real Chrome run of the content script not yet done |
+| Data Lineage: data-flow graph per website (you → site → companies, with what you entered) | Done | checked in the browser with synthetic data |
+| Incidents page: email and password leak checks | Done | browser check (email check off without key) |
+| AI Intelligence redesign with charts | Done | browser check |
 
 ## Test results (last run)
 
-- Backend integration 55/55 · unit 28/28 · ML engine 7/7 · extension 5/5 · desktop 6/6 · shared 4/4 · `npm audit` 0 vulnerabilities
+- Backend integration 60/60 · unit 28/28 · ML engine 7/7 (not rerun) · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
 - Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
 
 ## Open questions for the owner
@@ -32,7 +39,8 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 - AI-based policy reading: no `LLM_API_KEY` set, so policy reading uses keyword rules. Needs a provider choice and key.
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
-- Item 2 (seeing which personal data sites collect) and DPDPA mapping: plan proposed, awaiting the owner's go-ahead.
+- DPDPA guidance page: proposed, awaiting the owner's go-ahead.
+- Legacy enterprise rows are hidden, not deleted; delete them?
 
 ## Known limits
 
@@ -40,7 +48,9 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 - Extension sees destinations only, not what was sent; HTTPS contents are never visible.
 - Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed), no installer.
 - Anomaly ranking has no labelled data, so no accuracy figure; needs at least 8 actor-days.
-- No live push (Socket.IO) yet; no automated UI tests.
+- Safety score is a heuristic (safety-v1), not a security audit. Form check sees kinds, not whether a tracker actually received them (shown as inferred).
+- After updating the extension, it must be reloaded in chrome://extensions.
+- No automated UI tests.
 
 ## How to run
 
@@ -50,6 +60,8 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Extension safety score, warning and form check; per-website data-flow graph; leak checks on Incidents; AI page with charts (D52, D53) |
+| 2026-12-20 | Live updates over Socket.IO; Seed Data page |
 | 2026-12-20 | Single-user: enterprise mode removed; seed app moved to your account and reporting live; start.bat starts it |
 | 2026-12-20 | Removed consent, erasure and retention (code, tables via migration 0008, tests, pages); seed hook now telemetry only |
 | 2026-12-20 | ML engine: clearer "not running" message, health check on the AI page, `npm run dev:ml`; engine reads its token from `.env` |

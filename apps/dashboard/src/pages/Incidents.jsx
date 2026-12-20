@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useSession } from '../App.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, ErrorBox, Evidence, Input, Loading, Page, Table, fmtDate, statusTone } from '../components/ui.jsx';
+import { EmailCheck, PasswordCheck } from './Personal.jsx';
 
 export default function Incidents() {
   return <Routes><Route index element={<List />} /><Route path=":id" element={<Detail />} /></Routes>;
@@ -13,16 +14,21 @@ export default function Incidents() {
 const stateBadge = (s) => (['CONFIRMED', 'CONTAINMENT'].includes(s) ? <Evidence.Confirmed /> : ['DETECTED', 'TRIAGE', 'INVESTIGATING'].includes(s) ? <Evidence.Suspected /> : null);
 
 function List() {
-  const { base, tenant } = useSession();
+  const { base, tenant, me } = useSession();
   const nav = useNavigate();
   const list = useAsync(() => api.get(`${base}/incidents?limit=100`), [base], ['incidents']);
+  const cfg = useAsync(() => api.get(`${base}/breach-check`), [base]);
   const [error, setError] = useState(null);
   const run = async () => { setError(null); try { await api.post(`${base}/detection/run`); await list.reload(); } catch (e) { setError(e); } };
   return (
-    <Page title="Incidents" subtitle="Raised by deterministic rules over seed telemetry. A detection is a suspicion until a person confirms it."
+    <Page title="Incidents" subtitle="Has your data leaked? Check your email and passwords against known breaches, and review suspicious activity in the connected seed app."
       actions={['admin', 'owner'].includes(tenant.role) && <Button variant="secondary" icon={RefreshCw} onClick={run}>Run detection now</Button>}>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <EmailCheck base={base} email={me.user.email} enabled={cfg.data?.email_check_enabled} loading={cfg.loading} />
+        <PasswordCheck base={base} />
+      </div>
       <ErrorBox error={error ?? list.error} />
-      <Card>
+      <Card title="Suspicious activity in the seed app" right={<span className="text-xs text-zinc-500">rules over seed telemetry · a detection is a suspicion until you confirm it</span>}>
         {list.loading && !list.data ? <Loading /> : (
           <Table rows={list.data?.incidents} onRow={(i) => nav(i.id)} empty="No incidents detected." columns={[
             { key: 'severity', label: 'Severity', render: (i) => <Badge tone={statusTone(i.severity)}>{i.severity}</Badge> },
