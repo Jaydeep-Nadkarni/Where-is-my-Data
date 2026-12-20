@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { useSession } from '../App.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, ErrorBox, Loading, Page, Select, Stat, Table, fmtDate } from '../components/ui.jsx';
+import { SafetyBadge, SafetyCard } from '../components/safety.jsx';
 
 export default function Websites() {
   return <Routes><Route index element={<Summary />} /><Route path=":site" element={<Site />} /></Routes>;
@@ -45,9 +46,16 @@ function Summary() {
             </BarChart></ResponsiveContainer></div>
           </Card>
         )}
+        {d.forms.length > 0 && (
+          <Card title="Personal data you entered on websites (kinds only)">
+            <div className="flex flex-wrap gap-2">{d.forms.map((f) => <Badge key={f.kind} tone="sky">{f.kind} · {f.sites} site{f.sites > 1 ? 's' : ''}</Badge>)}</div>
+          </Card>
+        )}
         <Card title="Sites">
           <Table rows={d.sites} onRow={(r) => nav(encodeURIComponent(r.page_site))} empty="Nothing observed yet. Link a browser on the Devices page, then browse as usual." columns={[
             { key: 'page_site', label: 'Site', render: (r) => <span className="font-medium text-zinc-200">{r.page_site}</span> },
+            { key: 'safety', label: 'Safety', render: (r) => <SafetyBadge safety={r.safety} /> },
+            { key: 'form_kinds', label: 'You entered', render: (r) => (r.form_kinds.length ? <span className="text-xs text-sky-300">{r.form_kinds.join(', ')}</span> : <span className="text-zinc-600">—</span>) },
             { key: 'tracker_domains', label: 'Known trackers', render: (r) => (r.tracker_domains ? <Badge tone="amber">{r.tracker_domains}</Badge> : '0') },
             { key: 'tracker_entities', label: 'Companies', render: (r) => <span className="block min-w-56">{r.tracker_entities.join(', ') || '—'}</span> },
             { key: 'third_party_domains', label: 'Third-party domains' }, { key: 'requests', label: 'Requests' },
@@ -69,6 +77,7 @@ function Site() {
       <ErrorBox error={s.error} />
       {s.loading && !s.data ? <Loading /> : s.data && <>
         <EvidenceNote version={s.data.registry_version} />
+        <SafetyCard safety={s.data.safety} />
         <Card>
           <Table rows={s.data.destinations} empty="No destinations recorded." columns={[
             { key: 'request_site', label: 'Destination', render: (r) => <span className="font-medium text-zinc-200">{r.request_site}</span> },
