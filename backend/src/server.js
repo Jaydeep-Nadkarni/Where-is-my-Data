@@ -7,6 +7,7 @@ import { createPool } from './db/pool.js';
 import { createRedis } from './db/redis.js';
 import { loadSigner } from './modules/audit/chain.js';
 import { createApp } from './app.js';
+import { attachLive } from './modules/live/live.js';
 
 loadDotEnv();
 const config = loadConfig();
@@ -30,6 +31,8 @@ const stopWorker = app.locals.services.incidents.startWorker();
 const server = app.listen(config.http.port, config.http.host, () => {
   logger.info({ host: config.http.host, port: config.http.port, env: config.env, audit_key_id: signer.keyId }, 'backend listening');
 });
+const { authService, tenantsService } = app.locals.services;
+const live = attachLive(server, { bus: app.locals.liveBus, authService, tenantsService, corsOrigins: config.http.corsOrigins });
 
 let stopping = false;
 async function shutdown(signal) {
@@ -37,6 +40,7 @@ async function shutdown(signal) {
   stopping = true;
   logger.info({ signal }, 'shutting down');
   stopWorker();
+  live.close();
   server.close();
   await Promise.allSettled([pool.end(), redis.quit()]);
   process.exit(0);

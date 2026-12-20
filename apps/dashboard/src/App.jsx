@@ -4,6 +4,7 @@ import {
   LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2,
 } from 'lucide-react';
 import { api } from './api.js';
+import { closeLive, useLiveStatus } from './live.js';
 import { Loading } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Overview from './pages/Overview.jsx';
@@ -46,7 +47,7 @@ export default function App() {
   // Single-user product (D51): the account's one personal space.
   const tenant = me.tenants[0];
   if (!tenant) return <Login onDone={refresh} />;
-  const logout = async () => { await api.post('/auth/logout').catch(() => {}); api.clearCsrf(); setMe(null); };
+  const logout = async () => { await api.post('/auth/logout').catch(() => {}); api.clearCsrf(); closeLive(); setMe(null); };
 
   return (
     <Session.Provider value={{ me, tenant, refresh, base: `/tenants/${tenant.id}` }}>
@@ -62,6 +63,7 @@ export default function App() {
             ))}
           </nav>
           <div className="border-t border-zinc-800 p-3 text-xs text-zinc-500">
+            <LiveDot />
             <div className="truncate">{me.user.email}</div>
             <button onClick={logout} className="mt-2 inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-100"><LogOut size={14} />Sign out</button>
           </div>
@@ -98,4 +100,10 @@ function MobileNav({ tenant }) {
       </select>
     </div>
   );
+}
+
+function LiveDot() {
+  const s = useLiveStatus();
+  const tone = s === 'live' ? 'bg-emerald-500' : s === 'connecting' ? 'bg-amber-500' : 'bg-zinc-600';
+  return <div className="mb-2 flex items-center gap-1.5" title="Live updates"><span className={`h-2 w-2 rounded-full ${tone}`} />{s === 'live' ? 'Live updates on' : s === 'connecting' ? 'Connecting…' : 'Live updates off'}</div>;
 }

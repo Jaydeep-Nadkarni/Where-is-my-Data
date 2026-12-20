@@ -9,7 +9,7 @@ export default function SettingsPage() {
   const { base, tenant, me } = useSession();
   const isAdmin = ['admin', 'owner'].includes(tenant.role);
   const audit = useAsync(() => (['analyst', 'admin', 'owner'].includes(tenant.role) ? api.get(`${base}/audit/verify`) : null), [base]);
-  const tokens = useAsync(() => (isAdmin ? api.get(`${base}/service-tokens`) : null), [base]);
+  const tokens = useAsync(() => (isAdmin ? api.get(`${base}/service-tokens`) : null), [base], ['service-tokens']);
   const [error, setError] = useState(null);
   const [msg, setMsg] = useState(null);
   const [newToken, setNewToken] = useState(null);

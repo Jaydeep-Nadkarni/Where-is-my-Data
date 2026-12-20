@@ -7,7 +7,7 @@ import { Badge, Button, Card, ErrorBox, Loading, Page, Table, fmtDate } from '..
 
 export default function Devices() {
   const { base, tenant } = useSession();
-  const list = useAsync(() => api.get(`${base}/devices`), [base]);
+  const list = useAsync(() => api.get(`${base}/devices`), [base], ['devices', 'websites', 'network']);
   const [code, setCode] = useState(null);
   const [error, setError] = useState(null);
   const canManage = ['admin', 'owner'].includes(tenant.role);

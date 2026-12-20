@@ -18,7 +18,7 @@ const DECISIONS = new Set(['CONFIRMED', 'FALSE_POSITIVE', 'CONTAINMENT', 'RESOLV
 const CONFIRMED_STATES = new Set(['CONFIRMED', 'CONTAINMENT']);
 const BATCH = 200;
 
-export function createIncidentsService({ pool, audit, lineage, logger }) {
+export function createIncidentsService({ pool, audit, lineage, logger, onChange }) {
   // Personal fields per seed table, from the tenant's storage registry (falls back to none if not registered).
   async function personalFields(c, tenantId) {
     const { rows } = await c.query("SELECT key, personal_fields FROM data_assets WHERE tenant_id = $1 AND key LIKE 'sqlite.%'", [tenantId]);
@@ -129,6 +129,7 @@ export function createIncidentsService({ pool, audit, lineage, logger }) {
       for (;;) {
         const r = await processTenant(id);
         totals.processed += r.processed; totals.incidents_created += r.incidents_created; totals.incidents_updated += r.incidents_updated;
+        if (r.incidents_created || r.incidents_updated) onChange?.(id);
         if (r.processed < BATCH) break;
       }
     }

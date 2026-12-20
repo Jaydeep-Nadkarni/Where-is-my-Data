@@ -9,7 +9,7 @@ const sum = (o = {}) => Object.values(o).reduce((a, b) => a + b, 0);
 
 export default function Overview() {
   const { tenant, base } = useSession();
-  const { data: o, error, loading } = useAsync(() => api.get(`${base}/overview`), [base]);
+  const { data: o, error, loading } = useAsync(() => api.get(`${base}/overview`), [base], ['events', 'incidents', 'websites', 'network', 'devices']);
   if (loading) return <Loading />;
   if (error) return <Page title="Overview"><ErrorBox error={error} /></Page>;
   const openIncidents = sum(o.incidents.open_by_severity);

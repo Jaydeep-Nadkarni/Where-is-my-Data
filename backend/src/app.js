@@ -27,6 +27,7 @@ import { createWebsitesService, websitesRoutes } from './modules/websites/websit
 import { createBreachService, breachRoutes } from './modules/breach/breachCheck.js';
 import { createNetworkService, networkRoutes } from './modules/network/network.js';
 import { createAiService, aiRoutes } from './modules/ai/ai.js';
+import { createLiveBus, livePublisher } from './modules/live/live.js';
 
 export const API_PREFIX = '/api/v1';
 export const JSON_BODY_LIMIT = '100kb';
@@ -58,6 +59,9 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
   });
 
   app.use(API_PREFIX, healthRoutes(createHealthService({ pool, redis })));
+  const liveBus = createLiveBus();
+  app.locals.liveBus = liveBus;
+  app.use(livePublisher(liveBus));
 
   if (signer) {
     const audit = createAuditService({ signer });
@@ -69,7 +73,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     // Read at call time: tests point app.locals.seedAppDir at a scratch copy of the seed app.
     const getSeedDir = () => app.locals.seedAppDir ?? config.seedAppDir ?? null;
     const lineage = createLineageService({ pool, audit, getSeedDir });
-    const incidents = createIncidentsService({ pool, audit, lineage, logger });
+    const incidents = createIncidentsService({ pool, audit, lineage, logger, onChange: (tenantId) => liveBus.publish(tenantId, 'incidents') });
 
     app.use(API_PREFIX, loadSession(authService), requireCsrf());
     app.use(API_PREFIX, authRoutes({ authService, tenantsService, rateLimiter, cookieSecure: config.cookieSecure, rateLimits }));

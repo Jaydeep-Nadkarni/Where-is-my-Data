@@ -8,7 +8,7 @@ import { Badge, Button, Card, ErrorBox, Loading, Page, Table, fmtDate } from '..
 export default function AiIntelligence() {
   const { base, tenant } = useSession();
   const status = useAsync(() => api.get(`${base}/ai/status`), [base]);
-  const latest = useAsync(() => (api.get(`${base}/anomaly`)), [base, tenant.mode]);
+  const latest = useAsync(() => (api.get(`${base}/anomaly`)), [base], ['anomaly']);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const run = async () => { setError(null); setBusy(true); try { await api.post(`${base}/anomaly/run`, { days: 30 }); await latest.reload(); } catch (e) { setError(e); } finally { setBusy(false); } };

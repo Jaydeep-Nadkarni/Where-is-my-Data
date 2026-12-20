@@ -4,6 +4,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import pg from 'pg';
 import { loadDotEnv } from '../../src/config/env.js';
 import { createPool } from '../../src/db/pool.js';
+import { attachLive } from '../../src/modules/live/live.js';
 import { createRedis } from '../../src/db/redis.js';
 import { migrateUp } from '../../src/db/migrator.js';
 import { loadSigner } from '../../src/modules/audit/chain.js';
@@ -47,10 +48,13 @@ export async function bootstrap({ redisUrl = REDIS_URL, configOver = {}, hibpFet
     rateLimits: { registerPerIp: { limit: 1000, windowMs: 60_000 }, loginPerIp: { limit: 1000, windowMs: 60_000 } },
   });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const { authService, tenantsService } = app.locals.services;
+  const live = attachLive(server, { bus: app.locals.liveBus, authService, tenantsService, corsOrigins: testConfig(configOver).http.corsOrigins, recheckMs: 200 });
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
     url, app, ownerPool, appPool, redis, signer,
     async close() {
+      live.close();
       await new Promise((r) => server.close(r));
       await Promise.allSettled([ownerPool.end(), appPool.end()]);
       redis.disconnect();
