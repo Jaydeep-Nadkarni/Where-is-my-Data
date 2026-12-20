@@ -2,9 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><title>Where is my Data?</title><link rel="stylesheet" href="style.css"></head>
 <body style="width:360px"><div class="wrap">
   <div class="row"><div><h1>Where is my Data?</h1><div class="muted small" id="site">-</div></div><button id="pause"></button></div>
-  <div id="safety" class="safety" hidden>
-    <div class="row"><div><span class="muted small">Safety score</span><div><b id="score" class="score">-</b><span class="muted">/100</span> <span id="level" class="badge"></span></div></div></div>
-    <ul id="reasons" class="reasons"></ul>
+  <div id="safety" class="safety">
+    <div class="ring-row">
+      <div class="ring" id="ring"><span id="score">–</span><small>/100</small></div>
+      <div><div class="muted small">Safety score</div><div id="level" class="level">Waiting for this page…</div><div id="levelHint" class="muted small"></div></div>
+    </div>
+    <div id="warn" class="warnbox" hidden><b>Warning: this site looks unsafe.</b> Avoid entering personal details here.</div>
+    <div class="muted small" style="margin-top:8px">Why this score</div>
+    <ul id="reasons" class="reasons"><li class="muted">Reload the page to score it.</li></ul>
     <div id="kinds" class="muted small"></div>
   </div>
   <div class="stats">
@@ -16,6 +21,6 @@
   <ul id="list"><li class="muted">Reload the page to see its connections.</li></ul>
   <h2>Privacy policy</h2>
   <div id="policy"><button id="find-policy">Find privacy policy link</button></div>
-  <div class="note">The score starts at 100 and every point lost is listed above; it is a heuristic from what this browser saw, not a security audit. Level 1 evidence: a connection to each domain was observed. That shows where your browser connected, not what data was sent; page contents and HTTPS payloads are not visible to this extension. "Known tracker" means the domain is in our curated list (<span id="reg"></span>); domains not on the list are unclassified, not safe.</div>
+  <div class="note">The safety score starts at 100 and every point lost is listed under it; it is a heuristic from what this browser saw, not a security audit. Level 1 evidence: a connection to each domain was observed. That shows where your browser connected, not what data was sent; page contents and HTTPS payloads are not visible to this extension. "Known tracker" means the domain is in our curated list (<span id="reg"></span>); domains not on the list are unclassified, not safe.</div>
   <div class="row small" style="margin-top:10px"><span id="sync" class="muted"></span><a href="options.html" target="_blank">Settings</a></div>
 </div><script type="module" src="popup.js"></script></body></html>
