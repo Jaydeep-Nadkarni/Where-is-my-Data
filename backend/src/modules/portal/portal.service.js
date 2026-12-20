@@ -20,7 +20,7 @@ const CONFIRMED = new Set(['CONFIRMED', 'CONTAINMENT']);
 
 const mask = (email) => email.replace(/^(.)(.*)(@.*)$/, (_m, a, b, c) => `${a}${'•'.repeat(Math.min(6, b.length))}${c}`);
 
-export function createPortalService({ pool, audit, lineage, deletion, onChange = () => {} }) {
+export function createPortalService({ pool, audit, lineage, deletion, onChange = () => {}, noticeWriter = null }) {
   // The space that owns the seed app. There is at most one (integrations.kind is unique).
   async function seedTenant() {
     const row = await withSystem(pool, async (c) => (await c.query("SELECT tenant_id FROM integrations WHERE kind = 'seed_app'")).rows[0]);
@@ -179,8 +179,15 @@ export function createPortalService({ pool, audit, lineage, deletion, onChange =
   }
 
   // Simulated breach emails to everyone affected by a confirmed incident. Each person gets one notice per incident.
-  async function notifyAffected(ctx, incidentId) {
+  // useAi: word the notice with the LLM (D60). The template is written once per incident from the incident's own
+  // fields and filled per person here; if the AI fails or breaks the template rules, the fixed wording is used.
+  async function notifyAffected(ctx, incidentId, { useAi = false } = {}) {
     const tenantId = ctx.tenant.id;
+    let template = null;
+    if (useAi && noticeWriter) {
+      const pre = await withTenant(pool, tenantId, async (c) => (await c.query('SELECT title, detection_reason, status, record_count FROM incidents WHERE tenant_id = $1 AND id = $2', [tenantId, incidentId])).rows[0]);
+      if (pre && (CONFIRMED.has(pre.status) || pre.status === 'RESOLVED')) template = await noticeWriter(pre).catch(() => null);
+    }
     const out = await withTenant(pool, tenantId, async (c) => {
       const i = (await c.query('SELECT * FROM incidents WHERE tenant_id = $1 AND id = $2', [tenantId, incidentId])).rows[0];
       if (!i) throw notFound('Incident not found');
@@ -193,7 +200,7 @@ export function createPortalService({ pool, audit, lineage, deletion, onChange =
       for (const p of people) {
         const s = await getOrCreateSubject(c, tenantId, p.subject_ref);
         const fields = p.fields.length ? p.fields.join(', ') : 'account details';
-        const body = `We are writing to tell you about an incident involving your personal data.\n\n`
+        const body = template ? template.body.replaceAll('{{fields}}', fields).replaceAll('{{when}}', `between ${when}`) : `We are writing to tell you about an incident involving your personal data.\n\n`
           + `What happened: ${i.title}. ${i.detection_reason}.\n`
           + `When: between ${when}.\n`
           + `What data of yours was involved: ${fields}.\n`
@@ -201,11 +208,11 @@ export function createPortalService({ pool, audit, lineage, deletion, onChange =
           + `What we have done: the activity was investigated and confirmed by our team${i.status === 'CONTAINMENT' || i.status === 'RESOLVED' ? ', and steps were taken to contain it' : ''}.\n`
           + `What you can do: check which data we hold about you in this panel, and ask us to delete it if you want.\n`
           + `Contact: reply through this panel.`;
-        sent += await message(c, tenantId, s.id, { kind: 'breach_notice', incidentId, subjectLine: 'Important: an incident involving your personal data', body, sentBy: ctx.user.id });
+        sent += await message(c, tenantId, s.id, { kind: 'breach_notice', incidentId, subjectLine: template?.subject_line || 'Important: an incident involving your personal data', body, sentBy: ctx.user.id });
       }
       await audit.append(c, { tenantId, actor: { type: 'user', id: ctx.user.id }, action: 'incident.people_notified', target: { type: 'incident', id: incidentId },
-        details: { simulated: true, affected: people.length, sent } });
-      return { simulated: true, affected: people.length, sent, already_notified: people.length - sent };
+        details: { simulated: true, affected: people.length, sent, wording: template ? 'ai' : 'fixed' } });
+      return { simulated: true, affected: people.length, sent, already_notified: people.length - sent, wording: template ? 'ai' : 'fixed' };
     });
     onChange(tenantId);
     return out;

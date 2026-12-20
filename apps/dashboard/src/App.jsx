@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2, Store, ShieldCheck, ExternalLink,
+  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2, Store, ShieldCheck, ExternalLink, Sparkles,
 } from 'lucide-react';
 import { api } from './api.js';
 import { closeLive, useLiveStatus } from './live.js';
@@ -17,6 +17,7 @@ import Devices from './pages/Devices.jsx';
 import Security from './pages/Security.jsx';
 import Policies from './pages/Policies.jsx';
 import AiIntelligence from './pages/AiIntelligence.jsx';
+import Assistant from './pages/Assistant.jsx';
 import SeedData from './pages/SeedData.jsx';
 
 const Session = createContext(null);
@@ -36,7 +37,7 @@ const GROUPS = [
     { to: '/security', label: 'Security Monitoring', icon: Activity },
     { to: '/incidents', label: 'Incidents', icon: Siren },
   ] },
-  { label: 'Intelligence', items: [{ to: '/ai', label: 'AI Intelligence', icon: Brain }] },
+  { label: 'Intelligence', items: [{ to: '/assistant', label: 'AI Assistant', icon: Sparkles }, { to: '/ai', label: 'AI Intelligence', icon: Brain }] },
   { label: null, items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
 ];
 const NAV = GROUPS.flatMap((g) => g.items);
@@ -113,6 +114,7 @@ export default function App() {
             <Route path="/devices" element={<Devices />} />
             <Route path="/security" element={<Security />} />
             <Route path="/policies/*" element={<Policies />} />
+            <Route path="/assistant" element={<Assistant />} />
             <Route path="/ai" element={<AiIntelligence />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

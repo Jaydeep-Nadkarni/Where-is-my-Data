@@ -3,6 +3,7 @@ import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Mail, RefreshCw, Send } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
+import { IncidentExplainer } from '../components/AiNotes.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, ErrorBox, Evidence, Input, Loading, Page, Table, fmtDate, statusTone } from '../components/ui.jsx';
 import { EmailCheck, PasswordCheck } from './Personal.jsx';
@@ -97,6 +98,7 @@ function Detail() {
           { key: 'rows', label: 'Rows' }, { key: 'columns', label: 'Columns', render: (e) => e.columns?.join(', ') }, { key: 'occurred_at', label: 'When', render: (e) => fmtDate(e.occurred_at) },
         ]} />
       </Card>
+      <IncidentExplainer base={base} id={id} />
       <NotifyPeople base={base} id={id} confirmed={drafts.data?.state === 'confirmed'} affected={i.affected.subjects} />
       {drafts.data && (
         <Card title="Drafts (not sent)" className="mt-4" right={<Badge tone={drafts.data.state === 'confirmed' ? 'red' : 'amber'}>{drafts.data.state}</Badge>}>
@@ -116,9 +118,10 @@ function Detail() {
 function NotifyPeople({ base, id, confirmed, affected }) {
   const sent = useAsync(() => api.get(`${base}/incidents/${id}/notifications`), [base, id], ['subject-requests']);
   const [state, setState] = useState({});
+  const [aiWording, setAiWording] = useState(false);
   const go = async () => {
     setState({ busy: true });
-    try { setState({ out: await api.post(`${base}/incidents/${id}/notify`) }); sent.reload(); } catch (e) { setState({ error: e }); }
+    try { setState({ out: await api.post(`${base}/incidents/${id}/notify`, aiWording ? { ai_wording: true } : {}) }); sent.reload(); } catch (e) { setState({ error: e }); }
   };
   const n = sent.data;
   return (
@@ -128,6 +131,7 @@ function NotifyPeople({ base, id, confirmed, affected }) {
           {confirmed
             ? `Send each of the ${affected} affected customers a notice saying what happened, which of their data was involved, the likely impact, what was done and how to reach you.`
             : 'Confirm the incident first. Nobody is told about a suspected incident.'}
+          <label className="mt-2 flex items-center gap-2 text-xs text-zinc-400"><input type="checkbox" checked={aiWording} onChange={(e) => setAiWording(e.target.checked)} className="accent-violet-500" />Let the AI word the notice (each person's own data and dates are filled in by the app; the fixed wording is used if the AI fails)</label>
           <span className="block text-xs text-zinc-500">The emails are simulated: they appear in each customer's user panel inbox and are never sent outside this app.</span>
         </p>
         <div className="text-right text-sm">

@@ -3,6 +3,7 @@ import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileSearch } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
+import { PolicyInsights } from '../components/AiNotes.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, ErrorBox, Input, Loading, Page, Table, fmtDate } from '../components/ui.jsx';
 
@@ -69,6 +70,7 @@ function Report() {
         {c.expected_clauses_missing.length > 0 && <p className="mt-3 text-sm text-amber-200">Trackers were observed, but no sentence matched: {c.expected_clauses_missing.map(label).join(', ')}.</p>}
         <p className="mt-3 text-xs text-zinc-500">{c.caveat}</p>
       </Card>
+      <PolicyInsights base={base} id={id} />
       <div className="grid gap-4 lg:grid-cols-2">
         {Object.entries(r.claims).map(([cat, claims]) => (
           <Card key={cat} title={label(cat)} right={claims.length ? <Badge tone="sky">{claims.length} found</Badge> : <Badge>not found</Badge>}>

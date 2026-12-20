@@ -31,6 +31,9 @@ import { createWebsitesService, websitesRoutes } from './modules/websites/websit
 import { createBreachService, breachRoutes } from './modules/breach/breachCheck.js';
 import { createNetworkService, networkRoutes } from './modules/network/network.js';
 import { createAiService, aiRoutes } from './modules/ai/ai.js';
+import { createLlm } from './services/llm.js';
+import { createInsightsService } from './modules/insights/insights.service.js';
+import { insightsRoutes } from './modules/insights/insights.routes.js';
 import { createLiveBus, livePublisher } from './modules/live/live.js';
 
 export const API_PREFIX = '/api/v1';
@@ -38,7 +41,7 @@ export const JSON_BODY_LIMIT = '100kb';
 
 // deps: { config, pool, redis, logger, signer?, passwordParams?, rateLimits?, mountExtraRoutes? }
 // When signer is absent only the health module is mounted (used by infrastructure-level tests).
-export function createApp({ config, pool, redis, logger, signer, passwordParams, rateLimits, mountExtraRoutes, hibpFetch, mlFetch }) {
+export function createApp({ config, pool, redis, logger, signer, passwordParams, rateLimits, mountExtraRoutes, hibpFetch, mlFetch, llmFetch }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false); // set explicitly when deployed behind Nginx
@@ -86,8 +89,11 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, serviceTokenRoutes({ serviceTokens, tenantsService }));
     app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
     const deletion = createDeletionService({ pool, audit, signer, lineage });
-    app.use(API_PREFIX, lineageRoutes({ tenantsService, lineage, deletion, trace: createTraceService({ pool, lineage }) }));
-    const portal = createPortalService({ pool, audit, lineage, deletion, onChange: (tenantId) => { liveBus.publish(tenantId, 'subject-requests'); liveBus.publish(tenantId, 'subjects'); } });
+    const trace = createTraceService({ pool, lineage });
+    app.use(API_PREFIX, lineageRoutes({ tenantsService, lineage, deletion, trace }));
+    const llm = createLlm({ apiKey: config.llm?.apiKey, model: config.llm?.model, ...(llmFetch ? { fetchImpl: llmFetch, sleep: async () => {} } : {}) });
+    let insights = null; // created below, once every service it reads from exists
+    const portal = createPortalService({ pool, audit, lineage, deletion, noticeWriter: llm.enabled ? (i) => insights.noticeTemplate(i) : null, onChange: (tenantId) => { liveBus.publish(tenantId, 'subject-requests'); liveBus.publish(tenantId, 'subjects'); } });
     app.use(API_PREFIX, portalRoutes({ portal, tenantsService, rateLimiter, cookieSecure: config.cookieSecure }));
     app.use(API_PREFIX, incidentsRoutes({ tenantsService, incidents }));
     app.use(API_PREFIX, overviewRoutes({ tenantsService, overviewService: createOverviewService({ pool }) }));
@@ -99,6 +105,8 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, networkRoutes({ tenantsService, network: createNetworkService({ pool }) }));
     const ai = createAiService({ pool, audit, mlUrl: config.mlEngineUrl, mlToken: config.mlEngineToken, ...(mlFetch ? { fetchImpl: mlFetch } : {}) });
     app.use(API_PREFIX, aiRoutes({ tenantsService, ai, rateLimiter }));
+    insights = createInsightsService({ pool, llm, websites: createWebsitesService({ pool }), incidents, trace, ai, network: createNetworkService({ pool }) });
+    app.use(API_PREFIX, insightsRoutes({ tenantsService, insights, rateLimiter }));
     app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, lineage, incidents, devices };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware

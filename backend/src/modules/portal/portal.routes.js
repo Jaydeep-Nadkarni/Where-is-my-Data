@@ -69,8 +69,8 @@ export function portalRoutes({ portal, tenantsService, rateLimiter, cookieSecure
     validate({ params: T.extend({ id: z.uuid() }), body: z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(1000).optional(), confirm: z.string().max(200).optional() }).strict() }),
     async (req, res) => { res.json(await portal.decide(req.ctx, req.valid.params.id, req.valid.body)); });
   r.post('/tenants/:tenantId/incidents/:incidentId/notify', ...scoped, requirePermission('incidents.decide'),
-    validate({ params: T.extend({ incidentId: z.uuid() }), body: z.object({}).strict() }), async (req, res) => {
-      res.json(await portal.notifyAffected(req.ctx, req.valid.params.incidentId));
+    validate({ params: T.extend({ incidentId: z.uuid() }), body: z.object({ ai_wording: z.boolean().optional() }).strict() }), async (req, res) => {
+      res.json(await portal.notifyAffected(req.ctx, req.valid.params.incidentId, { useAi: req.valid.body.ai_wording === true }));
     });
   r.get('/tenants/:tenantId/incidents/:incidentId/notifications', ...scoped, requirePermission('incidents.read'),
     validate({ params: T.extend({ incidentId: z.uuid() }) }), async (req, res) => {
