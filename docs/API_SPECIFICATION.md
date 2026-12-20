@@ -125,3 +125,13 @@ ML engine (internal, 127.0.0.1:8100, bearer ML_ENGINE_TOKEN): `GET /health`, `PO
 
 - Personal telemetry and policy analysis endpoints.
 - Scheduled retention runs (BullMQ) and live updates (Socket.IO).
+
+## AI features (D60)
+
+- `GET /tenants/:t/insights/status` returns {enabled, provider, model}.
+- `POST /tenants/:t/insights/ask` {question} returns {answer, sources[{key,lookup,argument,link}], lookups, cited_valid, model, advisory}. 503 `llm_not_configured` / `llm_unavailable`.
+- `GET /tenants/:t/insights/fix-first?explain=0|1` returns rule-ranked items, with optional AI tips.
+- `GET|POST /tenants/:t/insights/digest` returns the latest digest or writes a new one.
+- `GET|POST /tenants/:t/incidents/:id/explain` returns or writes the incident explainer.
+- `GET|POST /tenants/:t/policies/:id/insights` returns or writes the TL;DR, red flags and contradictions.
+- `POST /tenants/:t/incidents/:id/notify` accepts optional `{ai_wording: true}`.
