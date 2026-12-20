@@ -34,6 +34,7 @@ Last updated: 2026-12-20 (end of Phase 8)
 
 | Seed deletion (D54): delete a person from every seed storage place with re-check and signed receipt; DPDPA page; Websites page redesign | `backend/src/modules/lineage/deletion.service.js`, migration 0011, `apps/dashboard/src/pages/{SeedData,Dpdpa,Websites}.jsx` | `deletion.test.js` 8/8 on scratch copies (incl. the running Python seed app's API afterwards); integration 68/68. Delete UI not clicked through: the only linked seed app holds your real data |
 | Customer user panel (D55): simulated email-code sign-in, own data view, deletion requests decided by the owner, simulated breach notices after confirmation; DPDPA map moved into Overview | `backend/src/modules/portal/`, migration 0012, `apps/dashboard/src/pages/Portal.jsx`, `components/DpdpaMap.jsx`, `pages/{SeedData,Incidents,Overview}.jsx` | `portal.test.js` 7/7 on scratch copies (sign-in, lockout, CSRF, isolation, approve/reject/withdraw, notices only after confirmation, once per person); integration 75/75. Browser: signed in as a real seed customer and viewed only; no request approved or notice sent on real data |
+| Per-customer data trace (D56) | `backend/src/modules/lineage/trace.service.js`, `apps/dashboard/src/pages/Lineage.jsx` | `trace.test.js` 3/3 (search, places, copies, accesses incl. bulk export, isolation); integration 78/78 |
 
 ## Test results (2026-12-20)
 

@@ -55,6 +55,19 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
     return withDb(true, (d) => d.prepare('SELECT id, email FROM users WHERE email IS NOT NULL').all()).filter((u) => normaliseEmail(u.email) === want).map((u) => u.id);
   }
 
+  // People in the shop's customer table, for picking one to trace. Erased people (all personal columns NULL) are flagged.
+  function people({ q = '', offset = 0, limit = 50 } = {}) {
+    const like = `%${q.trim().toLowerCase()}%`;
+    return withDb(true, (d) => {
+      const where = "WHERE lower(id) LIKE ? OR lower(coalesce(name,'')) LIKE ? OR lower(coalesce(city,'')) LIKE ?";
+      const total = Number(d.prepare(`SELECT count(*) AS n FROM users ${where}`).get(like, like, like).n);
+      const rows = d.prepare(`SELECT id, name, city, email IS NULL AND phone IS NULL AND name IS NULL AS erased,
+        (SELECT count(*) FROM orders o WHERE o.user_id = users.id) AS orders FROM users ${where} ORDER BY id LIMIT ? OFFSET ?`)
+        .all(like, like, like, limit, offset).map((r) => ({ id: r.id, name: r.name, city: r.city, erased: !!r.erased, orders: Number(r.orders) }));
+      return { total, rows };
+    });
+  }
+
   // The person's own records, for showing to that person in the user panel.
   function ownRecords(ref) {
     return withDb(true, (d) => ({
@@ -372,5 +385,5 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
 
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, refsByEmail, ownRecords, discover, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
+  return { resolveIdentity, refsByEmail, ownRecords, people, discover, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
 }

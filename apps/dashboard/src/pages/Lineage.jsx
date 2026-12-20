@@ -2,7 +2,7 @@
 // with the kinds of personal data you entered there. Plus the seed app's storage lineage.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, MarkerType, ReactFlow } from '@xyflow/react';
-import { Globe, Search, User } from 'lucide-react';
+import { Globe, User } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
 import { useAsync } from '../useAsync.js';
@@ -158,44 +158,130 @@ function WebsiteFlows() {
   );
 }
 
-const COLUMN = { sqlite: 0, backup: 1, export: 1, cache: 1, json: 2, log: 2 };
-function SeedLineage() {
-  const { base } = useSession();
-  const lin = useAsync(() => api.get(`${base}/lineage`), [base]);
-  const [ref, setRef] = useState('user_402');
-  const [found, setFound] = useState(null);
-  const [error, setError] = useState(null);
-  const { nodes, edges } = useMemo(() => {
-    if (!lin.data) return { nodes: [], edges: [] };
-    const rows = {};
-    const ordered = [...lin.data.nodes].sort((a, b) => (a.key === 'sqlite.users' ? -1 : b.key === 'sqlite.users' ? 1 : 0));
-    return {
-      nodes: ordered.map((n) => {
-        const col = COLUMN[n.storage_type] ?? 1;
-        rows[col] = (rows[col] ?? 0) + 1;
-        const hits = found?.assets?.[n.key]?.found;
-        return node(n.key, col * 300, (rows[col] - 1) * 90, n.name, `${n.storage_type}${hits !== undefined ? ` · ${hits} found` : ''}`, hits ? '#ef4444' : '#3f3f46', 220);
-      }),
-      edges: lin.data.edges.map((e) => edge(e.id, e.from_key, e.to_key, { label: e.relation })),
-    };
-  }, [lin.data, found]);
-  async function discover(e) {
-    e.preventDefault(); setError(null);
-    try { setFound(await api.post(`${base}/subjects/${encodeURIComponent(ref)}/discover`)); } catch (err) { setFound(null); setError(err); }
+// ── Seed app: trace one person (D56) ──
+const STORE_COLOR = { sqlite: '#338ced', backup: '#9887ef', export: '#9887ef', cache: '#9887ef', log: '#d28e05', json: '#d28e05' };
+const ACCESS_LABEL = { 'seed.user_read': 'read their profile', 'seed.orders_read': 'read their orders', 'seed.admin_export': 'exported them in bulk', 'seed.marketing_blocked': 'marketing send blocked' };
+const ACCESS_FROM = { 'seed.user_read': 'sqlite.users', 'seed.orders_read': 'sqlite.orders', 'seed.admin_export': 'sqlite.users', 'seed.marketing_blocked': 'sqlite.marketing_list' };
+const RELATION = { foreign_key: 'linked record', linked_by_contact: 'same email/phone', copy: 'copied', derived: 'copied into', logged_by: 'written to log' };
+
+function traceGraph(t) {
+  const nodes = []; const edges = [];
+  const held = t.stored.filter((s) => s.found > 0);
+  const keys = new Set(held.map((s) => s.key));
+  // Depth by following the verified copies from the customer table.
+  const depth = { 'sqlite.users': 1 };
+  for (let pass = 0; pass < 4; pass += 1) for (const f of t.flows) if (depth[f.from] && !depth[f.to]) depth[f.to] = depth[f.from] + 1;
+  for (const k of keys) depth[k] ??= 1;
+  const maxD = Math.max(1, ...Object.values(depth));
+  const rows = {};
+  nodes.push(node('person', 0, 0, t.name ?? t.subject_ref, `${t.subject_ref}${t.erased_at ? ' · deleted' : ''}`, '#00a888', 190));
+  for (const s of held) {
+    const d = depth[s.key]; rows[d] = (rows[d] ?? 0) + 1;
+    nodes.push(node(s.key, d * 280, (rows[d] - 1) * 86, s.name, `${s.found} record${s.found === 1 ? '' : 's'} · ${s.fields.slice(0, 3).join(', ')}${s.fields.length > 3 ? '…' : ''}`, STORE_COLOR[s.storage_type] ?? '#71717a', 230));
   }
+  // centre the person against column 1
+  nodes[0].position.y = ((rows[1] ?? 1) - 1) * 43;
+  edges.push(edge('p-users', 'person', 'sqlite.users', { label: 'signed up', color: '#00a888', width: 2 }));
+  for (const s of held) if (s.key !== 'sqlite.users' && !t.flows.some((f) => f.to === s.key)) edges.push(edge(`p-${s.key}`, 'person', s.key, { color: '#00a888' }));
+  for (const f of t.flows) edges.push(edge(`${f.from}-${f.to}`, f.from, f.to, { label: RELATION[f.relation] ?? f.relation, color: '#52525b' }));
+  // Who touched it (reported by the seed app, actor not verified).
+  t.accesses.forEach((a, i) => {
+    const id = `acc-${i}`;
+    nodes.push(node(id, (maxD + 1) * 280, i * 86, a.actor_id, `${ACCESS_LABEL[a.type] ?? a.type} · ${a.times}×`, a.type === 'seed.admin_export' ? '#e24d8b' : '#e76624', 200));
+    const from = keys.has(ACCESS_FROM[a.type]) ? ACCESS_FROM[a.type] : 'sqlite.users';
+    edges.push(edge(`${from}-${id}`, from, id, { label: a.type === 'seed.admin_export' ? 'exported' : 'read', color: a.type === 'seed.admin_export' ? '#e24d8b' : '#e76624', dashed: true }));
+  });
+  return { nodes, edges };
+}
+
+function PeoplePicker({ value, onPick }) {
+  const { base } = useSession();
+  const [q, setQ] = useState('');
+  const [offset, setOffset] = useState(0);
+  const list = useAsync(() => api.get(`${base}/seed-people?q=${encodeURIComponent(q)}&offset=${offset}&limit=40`), [base, q, offset], ['subjects']);
+  const d = list.data;
   return (
-    <Card title="Seed app: where one person's data is stored" right={<form onSubmit={discover} className="flex gap-2"><Input aria-label="Person id" value={ref} onChange={(e) => setRef(e.target.value)} className="w-36" /><Button icon={Search} type="submit">Find</Button></form>}>
-      <ErrorBox error={lin.error ?? error} />
-      {lin.loading ? <Loading /> : nodes.length ? <Flow nodes={nodes} edges={edges} height={440} /> : <Empty>The seed app is not connected to your account.</Empty>}
-      {found && (
-        <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          <Badge tone="red">{found.total} places hold {found.subject_ref}'s data</Badge>
-          <Badge tone="amber">{found.uncertain} uncertain matches</Badge>
-          <Badge>matched by {found.identifiers_used.join(', ')}</Badge>
+    <Card title="Customers in the seed shop" right={d && <span className="text-xs text-zinc-500">{d.total}</span>}>
+      <Input value={q} onChange={(e) => { setQ(e.target.value); setOffset(0); }} placeholder="Search id, name or city" aria-label="Search customers" />
+      <ErrorBox error={list.error} />
+      <ul className="mt-2 max-h-[34rem] space-y-0.5 overflow-y-auto">
+        {(d?.rows ?? []).map((p) => (
+          <li key={p.id}>
+            <button onClick={() => onPick(p.id)} className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm ${p.id === value ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-300 hover:bg-zinc-900'}`}>
+              <span className="flex-1 truncate">{p.erased ? <span className="text-zinc-500">deleted</span> : p.name}<span className="block text-xs text-zinc-500">{p.id}{p.city ? ` · ${p.city}` : ''}</span></span>
+              {p.orders > 0 && <span className="text-xs tabular-nums text-zinc-500">{p.orders} orders</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {d && d.total > 40 && (
+        <div className="mt-2 flex items-center justify-between text-xs text-zinc-500">
+          <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 40))}>Prev</Button>
+          {offset + 1}–{Math.min(offset + 40, d.total)}
+          <Button variant="secondary" disabled={offset + 40 >= d.total} onClick={() => setOffset(offset + 40)}>Next</Button>
         </div>
       )}
-      <p className="mt-2 text-xs text-zinc-500">Verified by inspecting the seed app. Search is read-only and returns places, never values.</p>
     </Card>
+  );
+}
+
+function SeedLineage() {
+  const { base } = useSession();
+  const [ref, setRef] = useState('user_402');
+  const tr = useAsync(() => api.get(`${base}/subjects/${encodeURIComponent(ref)}/trace`), [base, ref], ['subjects', 'events', 'incidents']);
+  const t = tr.data;
+  const graph = useMemo(() => (t ? traceGraph(t) : { nodes: [], edges: [] }), [t]);
+  const held = t?.stored.filter((s) => s.found > 0) ?? [];
+  return (
+    <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
+      <PeoplePicker value={ref} onPick={setRef} />
+      <div className="space-y-4">
+        <Card title={t ? `Where ${t.name ?? t.subject_ref}'s data goes` : 'Where their data goes'}
+          right={t && <span className="flex flex-wrap gap-2"><Badge tone="red">{held.length} places</Badge><Badge tone="amber">{t.accesses.reduce((n, a) => n + a.times, 0)} accesses</Badge>{t.incidents.length > 0 && <Badge tone="red">{t.incidents.length} incident{t.incidents.length > 1 ? 's' : ''}</Badge>}</span>}>
+          <ErrorBox error={tr.error} />
+          {tr.loading && !t ? <Loading /> : t && (held.length ? <Flow key={ref} nodes={graph.nodes} edges={graph.edges} height={480} /> : <Empty>No personal data about this person is left in the seed app{t.erased_at ? ' (deleted)' : ''}.</Empty>)}
+          <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-400">
+            {[['#00a888', 'The person'], ['#338ced', 'Database'], ['#9887ef', 'Copy (backup, export, cache)'], ['#d28e05', 'Log or analytics'], ['#e76624', 'Staff who read it'], ['#e24d8b', 'Bulk export']].map(([c, l]) => (
+              <span key={l} className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm" style={{ background: c }} />{l}</span>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">Places are found by reading the seed app's files now. Arrows between places are copies verified in the seed app's code. Dashed arrows are reads and exports reported by the seed app; the staff ids are not verified. Nothing outside the seed app is claimed.</p>
+        </Card>
+        {t && (
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card title="Stored in">
+              <Table rows={held.map((s) => ({ id: s.key, ...s }))} columns={[
+                { key: 'name', label: 'Place' },
+                { key: 'fields', label: 'Their data there', render: (s) => s.fields.join(', ') },
+                { key: 'found', label: 'Records' },
+                { key: 'matched_by', label: 'Found by', render: (s) => s.matched_by.join(', ') || '—' },
+              ]} />
+              {t.stored.some((s) => s.uncertain) && <p className="mt-2 text-xs text-amber-300">Some places also have uncertain matches (for example a shared phone number). Those are shown as counts only and are never changed.</p>}
+            </Card>
+            <Card title="Who accessed it">
+              {!t.accesses.length ? <Empty>No reads or exports of this person reported yet.</Empty> : (
+                <Table rows={t.accesses.map((a, i) => ({ id: i, ...a }))} columns={[
+                  { key: 'actor_id', label: 'Who', render: (a) => <span className="flex gap-1">{a.actor_id}{!a.actor_verified && <Badge tone="amber">unverified</Badge>}</span> },
+                  { key: 'type', label: 'What', render: (a) => ACCESS_LABEL[a.type] ?? a.type },
+                  { key: 'times', label: 'Times' },
+                  { key: 'last_seen', label: 'Last', render: (a) => new Date(a.last_seen).toLocaleString('en-IN') },
+                ]} />
+              )}
+            </Card>
+            {(t.incidents.length > 0 || t.messages.length > 0 || t.requests.length > 0 || t.deletions.length > 0) && (
+              <Card title="Incidents, notices and requests" className="xl:col-span-2">
+                <ul className="space-y-1 text-sm text-zinc-300">
+                  {t.incidents.map((i) => <li key={i.id}><Badge tone="red">incident</Badge> {i.title} · <span className="text-zinc-500">{i.status.toLowerCase()} · their {i.fields.join(', ')}</span></li>)}
+                  {t.messages.map((m, k) => <li key={`m${k}`}><Badge tone="violet">simulated email</Badge> {m.subject_line} · <span className="text-zinc-500">{m.read_at ? 'opened' : 'not opened'}</span></li>)}
+                  {t.requests.map((r, k) => <li key={`r${k}`}><Badge tone="amber">request</Badge> {r.kind} · <span className="text-zinc-500">{r.status.replaceAll('_', ' ')}</span></li>)}
+                  {t.deletions.map((d) => <li key={d.id}><Badge tone="green">deleted</Badge> {new Date(d.created_at).toLocaleString('en-IN')} · <span className="text-zinc-500">{d.status.replaceAll('_', ' ')}</span></li>)}
+                </ul>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -204,7 +290,7 @@ export default function Lineage() {
   return (
     <Page title="Data Lineage" subtitle="Where your data goes: the sites you use, the companies they pass you to, and what you gave them."
       actions={<div className="flex rounded-md border border-zinc-800 p-0.5 text-sm">
-        {[['web', 'Websites', Globe], ['seed', 'Seed app', User]].map(([k, label, Icon]) => (
+        {[['web', 'Websites', Globe], ['seed', 'Seed customers', User]].map(([k, label, Icon]) => (
           <button key={k} onClick={() => setTab(k)} className={`inline-flex items-center gap-1.5 rounded px-3 py-1 ${tab === k ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'}`}><Icon size={14} />{label}</button>
         ))}
       </div>}>

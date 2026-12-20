@@ -10,7 +10,7 @@ const T = z.object({ tenantId: z.uuid() });
 const TS = T.extend({ subjectRef: SubjectRef });
 const Empty = z.object({}).strict();
 
-export function lineageRoutes({ tenantsService, lineage, deletion }) {
+export function lineageRoutes({ tenantsService, lineage, deletion, trace }) {
   const r = Router();
   const scoped = [requireAuth(), tenantContext(tenantsService)];
   const t = (path) => `/tenants/:tenantId${path}`;
@@ -26,6 +26,12 @@ export function lineageRoutes({ tenantsService, lineage, deletion }) {
   });
   r.post(t('/subjects/:subjectRef/discover'), ...scoped, requirePermission('lineage.read'), validate({ params: TS, body: Empty }), async (req, res) => {
     res.json(await lineage.discover(req.ctx, req.valid.params.subjectRef));
+  });
+  r.get(t('/seed-people'), ...scoped, requirePermission('lineage.read'),
+    validate({ params: T, query: z.object({ q: z.string().max(100).default(''), offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(200).default(50) }).strict() }),
+    async (req, res) => { res.json(await trace.people(req.ctx, req.valid.query)); });
+  r.get(t('/subjects/:subjectRef/trace'), ...scoped, requirePermission('lineage.read'), validate({ params: TS }), async (req, res) => {
+    res.json(await trace.trace(req.ctx, req.valid.params.subjectRef));
   });
   r.get(t('/seed-data/:key'), ...scoped, requirePermission('lineage.manage'),
     validate({ params: T.extend({ key: z.string().regex(/^[a-z_]+\.[a-z_]+$/).max(40) }), query: z.object({ offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(500).default(100) }).strict() }),
