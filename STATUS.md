@@ -23,6 +23,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Data Lineage → Seed customers: pick any of the 500 customers and see a graph of where their data is stored, how it was copied between places, and which staff read or exported it (D56) | Done | integration tests; build passes; not yet viewed in the browser on your account |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
 | Dashboard (all 12 sections) | Done | clicked through against the live backend |
+| Batch 2 (D61): tracking reach ('Who follows you around' on Websites); fingerprinting detector in the extension (canvas, WebGL, audio, fonts; technique and script site only); leak blast-radius simulator and sensitive-data finder on Seed Data; 'Download my data' in the customer panel | Done | 5 new integration tests + 1 extension test; detector checked in a real browser on a test page (all 4 techniques caught) |
 | AI batch 1 (D60): AI Assistant page with 'Ask your data' (fixed read-only lookups, cited sources, no customer names sent to the LLM), weekly digest, fix-first list (rule-ranked, optional AI tips); incident explainer; policy TL;DR, red flags and says-vs-does; optional AI wording for simulated breach notices | Done | 7 new integration tests with a stubbed Groq; live run against Groq: cited answer in 1.7 s, prompt-injection question refused, digest written |
 | New visual design for website and desktop app (D59): ink palette, brand blue, Inter font, grouped sidebar, new sign-in and Overview home, desktop header/status/program cards, app icon | Done | checked in the browser (Overview, Websites, AI); desktop page rendered with stub data; packaged exe opens with the new icon |
 | Browser extension (MV3): connections, trackers, pause, linking, policy link finder | Done | real headless Chrome on a local fake site |
@@ -47,7 +48,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Open questions for the owner
 
-- 25-feature plan approved; batch 1 (features 1-7, AI) done; features 8-25 next.
+- 25-feature plan approved; batches 1-2 done (features 1-8, 10, 19, 22, 23); next: 9, 11-18, 20, 21, 24, 25. Reload the extension (version 0.3.0) to get the fingerprinting detector.
 
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
@@ -74,6 +75,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Batch 2: tracking reach, fingerprinting detector, leak simulator, sensitive-data finder, download my data (D61) |
 | 2026-12-20 | AI batch 1: assistant, digest, fix-first, incident explainer, policy insights, AI notice wording (D60) |
 | 2026-12-20 | Proposal for 25 new features and a more useful AI (not built) |
 | 2026-12-20 | New visual design for the website and desktop app; app icon (D59) |

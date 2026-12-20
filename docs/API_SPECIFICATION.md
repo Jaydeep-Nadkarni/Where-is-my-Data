@@ -135,3 +135,12 @@ ML engine (internal, 127.0.0.1:8100, bearer ML_ENGINE_TOKEN): `GET /health`, `PO
 - `GET|POST /tenants/:t/incidents/:id/explain` returns or writes the incident explainer.
 - `GET|POST /tenants/:t/policies/:id/insights` returns or writes the TL;DR, red flags and contradictions.
 - `POST /tenants/:t/incidents/:id/notify` accepts optional `{ai_wording: true}`.
+
+## Batch 2 (D61)
+
+- `GET /tenants/:t/tracking-reach?days=` returns companies with site_count, sites, share, domains.
+- `POST /device/fingerprints` (extension token) {fingerprints:[{day,page_host,technique: canvas|webgl|audio|fonts,script_host|null,count,first_seen,last_seen}]}.
+- `GET /tenants/:t/websites/:site` adds `fingerprinting[]`; `GET /websites` adds `sites[].fingerprinting`.
+- `GET /tenants/:t/exposure?keys=a,b` (lineage.read) returns a simulated leak scenario over real storage.
+- `GET /tenants/:t/sensitive-scan` (lineage.read) returns masked findings.
+- `GET /portal/export` (panel session) returns the customer's data as a JSON download.

@@ -1,14 +1,55 @@
 {
   "manifest_version": 3,
   "name": "Where is my Data?",
-  "version": "0.2.1",
-  "description": "Shows which companies the websites you visit connect to, scores each site and warns you on risky ones. Records hostnames and the kinds of personal data you submit in forms, never their values, page contents, URL paths or headers.",
+  "version": "0.3.0",
+  "description": "Shows which companies the websites you visit connect to, scores each site and warns you on risky ones. Spots fingerprinting scripts. Records hostnames and the kinds of personal data you submit in forms, never their values, page contents, URL paths or headers.",
   "minimum_chrome_version": "116",
-  "permissions": ["webRequest", "storage", "alarms", "activeTab", "scripting"],
-  "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "sw.js", "type": "module" },
-  "action": { "default_popup": "popup.html", "default_title": "Where is my Data?" },
+  "permissions": [
+    "webRequest",
+    "storage",
+    "alarms",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "sw.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Where is my Data?"
+  },
   "options_page": "options.html",
-  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["content-forms.js", "content.js"], "run_at": "document_idle", "all_frames": false }],
-  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'" }
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content-fp.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content-forms.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  }
 }

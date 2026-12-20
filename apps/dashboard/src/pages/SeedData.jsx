@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { CheckCircle2, Inbox, ChevronLeft, ChevronRight, Database, FileJson, FileText, HardDrive, Search, ShieldCheck, Trash2, XCircle } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
+import { BlastRadius, SensitiveFinder } from '../components/LeakTools.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, Empty, ErrorBox, Input, Loading, Page, Table, fmtDate, statusTone } from '../components/ui.jsx';
 
@@ -30,6 +31,7 @@ export default function SeedData() {
     <Page title="Seed Data" subtitle="Everything the seed app stores, read straight from its database, logs and files. Viewing changes nothing; deleting a person below changes the seed app's real data.">
       <CustomerRequests base={base} />
       <DeletePerson base={base} person={person} setPerson={setPerson} />
+      <div className="grid gap-4 xl:grid-cols-2"><BlastRadius base={base} assets={list} /><SensitiveFinder base={base} /></div>
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
         <Card title="Storage locations">
           <ul className="space-y-1">

@@ -3,20 +3,22 @@
 // bodies (no "extraHeaders"/"requestBody"), so cookies, tokens, passwords and form data are never seen.
 // HTTPS contents are not visible to this extension, and nothing here claims they are.
 // The content script adds one more signal: the KINDS of personal data you submit in forms (never the values).
-import { observe, createAggregator, summariseTab, tabSafety, createFormAggregator } from './lib/collector.js';
+import { observe, createAggregator, summariseTab, tabSafety, createFormAggregator, createFpAggregator } from './lib/collector.js';
 import { hostOf } from './lib/domains.js';
 import { DATA_KINDS } from './lib/safety.js';
 
 const FLUSH_ALARM = 'wimd-flush';
 const pending = createAggregator();
 const forms = createFormAggregator();
+const fps = createFpAggregator();
 const tabs = new Map(); // tabId -> { pageHost, hosts: { host: count }, insecure, formKinds, formInsecure, warned }
 let settings = { paused: false, backendUrl: '', deviceToken: '', deviceName: '', revoked: false, warnings: true };
 let ready = (async () => {
   settings = { ...settings, ...(await chrome.storage.local.get(['paused', 'backendUrl', 'deviceToken', 'deviceName', 'revoked', 'deviceId', 'warnings'])) };
-  const s = await chrome.storage.session.get(['pending', 'tabs', 'forms']);
+  const s = await chrome.storage.session.get(['pending', 'tabs', 'forms', 'fps']);
   pending.load(s.pending);
   forms.restore(s.forms);
+  fps.restore(s.fps);
   for (const [id, t] of Object.entries(s.tabs ?? {})) tabs.set(Number(id), t);
 })();
 
@@ -30,7 +32,7 @@ function persistSoon() {
   if (saveTimer) return;
   saveTimer = setTimeout(async () => {
     saveTimer = null;
-    await chrome.storage.session.set({ pending: pending.toJSON(), tabs: Object.fromEntries(tabs), forms: forms.toJSON() });
+    await chrome.storage.session.set({ pending: pending.toJSON(), tabs: Object.fromEntries(tabs), forms: forms.toJSON(), fps: fps.toJSON() });
   }, 2000);
 }
 
@@ -99,6 +101,27 @@ function onForm(tabId, msg) {
   if (r?.safety.warn && settings.warnings !== false) chrome.tabs.sendMessage(tabId, { cmd: 'warn', score: r.safety.score, reasons: r.safety.deductions.map((d) => d.reason) }).catch(() => {});
 }
 
+// A page script used a fingerprinting technique (from content-fp.js via content.js). Technique and host only.
+const FP_TECHNIQUES = new Set(['canvas', 'webgl', 'audio', 'fonts']);
+function onFp(tabId, msg) {
+  const t = tabs.get(tabId);
+  if (!t || settings.paused || !FP_TECHNIQUES.has(msg.technique)) return;
+  const scriptHost = msg.scriptHost ? hostOf(`https://${String(msg.scriptHost)}/`) : null;
+  t.fp = [...new Set([...(t.fp ?? []), msg.technique])];
+  if (settings.deviceToken && !settings.revoked) fps.add({ day: new Date().toISOString().slice(0, 10), pageHost: t.pageHost, technique: msg.technique, scriptHost });
+  persistSoon();
+}
+
+async function flushFps() {
+  if (!fps.size) return 0;
+  const batch = fps.take(200);
+  try {
+    const res = await post('/api/v1/device/fingerprints', { fingerprints: batch });
+    if (!res.ok) { fps.restore(batch); return 0; }
+    return batch.length;
+  } catch { fps.restore(batch); return 0; }
+}
+
 // onResponseStarted = a response came back from that destination (evidence level 1: connection observed).
 chrome.webRequest.onResponseStarted.addListener((d) => { ready.then(() => onRequest(d)); }, { urls: ['<all_urls>'] });
 chrome.tabs.onRemoved.addListener((id) => { tabs.delete(id); persistSoon(); });
@@ -125,11 +148,12 @@ async function flush() {
   await ready;
   if (!settings.deviceToken || settings.revoked || settings.paused) return { sent: 0 };
   const sentForms = await flushForms();
+  await flushFps();
   if (!pending.size) { persistSoon(); return { sent: 0, forms: sentForms }; }
   const batch = pending.take(500);
   try {
     const res = await post('/api/v1/device/connections', { connections: batch });
-    if (res.status === 401) { await chrome.storage.local.set({ revoked: true }); pending.clear(); forms.clear(); return { error: 'revoked' }; }
+    if (res.status === 401) { await chrome.storage.local.set({ revoked: true }); pending.clear(); forms.clear(); fps.clear(); return { error: 'revoked' }; }
     if (!res.ok) { pending.restore(batch); return { error: `backend answered ${res.status}` }; }
     await chrome.storage.local.set({ lastUpload: new Date().toISOString() });
     return { sent: batch.length, forms: sentForms };
@@ -145,20 +169,21 @@ chrome.alarms.onAlarm.addListener((a) => { if (a.name === FLUSH_ALARM) flush(); 
 // Messages from our own popup/options pages only (sender.id check), with a fixed set of commands.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || typeof msg?.cmd !== 'string') return false;
-  // The only command a content script (a sender with a tab) may send is 'form'.
+  // The only commands a content script (a sender with a tab) may send are 'form' and 'fp'.
   if (sender.tab) {
     if (msg.cmd === 'form' && Number.isInteger(sender.tab.id)) ready.then(() => onForm(sender.tab.id, msg));
+    if (msg.cmd === 'fp' && Number.isInteger(sender.tab.id)) ready.then(() => onFp(sender.tab.id, msg));
     return false;
   }
   (async () => {
     await ready;
     if (msg.cmd === 'tabSummary' && Number.isInteger(msg.tabId)) {
       const r = safetyOf(msg.tabId);
-      return reply(r ? { ...r.summary, safety: r.safety, form_kinds: tabs.get(msg.tabId).formKinds ?? [] } : null);
+      return reply(r ? { ...r.summary, safety: r.safety, form_kinds: tabs.get(msg.tabId).formKinds ?? [], fingerprinting: tabs.get(msg.tabId).fp ?? [] } : null);
     }
-    if (msg.cmd === 'status') return reply({ paused: settings.paused, enrolled: Boolean(settings.deviceToken), revoked: settings.revoked, pending: pending.size + forms.size, warnings: settings.warnings !== false, dropped: pending.dropped, backendUrl: settings.backendUrl, deviceName: settings.deviceName, lastUpload: (await chrome.storage.local.get('lastUpload')).lastUpload ?? null });
+    if (msg.cmd === 'status') return reply({ paused: settings.paused, enrolled: Boolean(settings.deviceToken), revoked: settings.revoked, pending: pending.size + forms.size + fps.size, warnings: settings.warnings !== false, dropped: pending.dropped, backendUrl: settings.backendUrl, deviceName: settings.deviceName, lastUpload: (await chrome.storage.local.get('lastUpload')).lastUpload ?? null });
     if (msg.cmd === 'flush') return reply(await flush());
-    if (msg.cmd === 'clearLocal') { pending.clear(); forms.clear(); tabs.clear(); await chrome.storage.session.clear(); return reply({ ok: true }); }
+    if (msg.cmd === 'clearLocal') { pending.clear(); forms.clear(); fps.clear(); tabs.clear(); await chrome.storage.session.clear(); return reply({ ok: true }); }
     return reply({ error: 'unknown command' });
   })();
   return true;

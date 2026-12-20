@@ -35,6 +35,16 @@
     if (form && (b.type === 'submit' || b.tagName === 'BUTTON')) report(form);
   }, true);
 
+  // Fingerprinting signals from content-fp.js (page world). Only a technique name and a host pass through;
+  // anything else is ignored. The page could fake these messages, so they are labelled inferred.
+  const FP = new Set(['canvas', 'webgl', 'audio', 'fonts']);
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (e.source !== window || !d || d.__wimd_fp_v1 !== true || !FP.has(d.technique)) return;
+    const host = typeof d.script_host === 'string' && /^[a-z0-9.-]{1,253}$/.test(d.script_host) ? d.script_host : null;
+    chrome.runtime.sendMessage({ cmd: 'fp', technique: d.technique, scriptHost: host }).catch(() => {});
+  });
+
   let banner = null;
   function showWarning({ score, reasons }) {
     if (banner) return;

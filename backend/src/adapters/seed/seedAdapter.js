@@ -8,6 +8,7 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { normalisePhone, normaliseEmail, strongMatchInText, redactText, refPattern } from './identity.js';
 import { canonicalJson } from '../../modules/audit/chain.js';
+import { detect } from './scanners.js';
 
 const USER_PII = ['name', 'email', 'phone', 'dob', 'city', 'pincode', 'address'];
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -383,7 +384,80 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
     return { kind: 'json', columns: columnsOf(p.rows), ...p };
   }
 
+
+  // ── exposure and sensitive-data scan (D61, read-only) ──
+  // Who and what would be exposed if one storage place leaked. Counts people (by subject id where the place has one,
+  // or by exact email/phone link to the users table) and how many of them have each personal field filled in.
+  function exposure(key) {
+    const users = withDb(true, (d) => d.prepare('SELECT id, email, phone, name FROM users').all());
+    const byEmail = new Map(); const byPhone = new Map(); const erased = new Set();
+    for (const u of users) {
+      const e = normaliseEmail(u.email); const p = normalisePhone(u.phone);
+      if (e) byEmail.set(e, u.id); if (p) byPhone.set(p, u.id);
+      if (u.email === null && u.phone === null && u.name === null) erased.add(u.id);
+    }
+    const people = new Set(); const fields = {}; let records = 0; let unlinked = 0;
+    const hit = (ref, rowFields) => {
+      records += 1;
+      const filled = Object.entries(rowFields).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k]) => k);
+      if (!filled.length) { records -= 1; return; }
+      if (ref) people.add(ref); else unlinked += 1;
+      for (const f of filled) fields[f] = (fields[f] ?? 0) + 1;
+    };
+    const link = (email, phone) => byEmail.get(normaliseEmail(email)) ?? byPhone.get(normalisePhone(phone)) ?? null;
+    const T = (sql) => withDb(true, (d) => d.prepare(sql).all());
+    switch (key) {
+      case 'sqlite.users': case 'backup.users': {
+        const rows = key === 'sqlite.users' ? T('SELECT * FROM users') : readJson('data/backups/users_backup_2026-10-31.json');
+        for (const r of rows) hit(r.id, Object.fromEntries(USER_PII.map((c) => [c, r[c]])));
+        break;
+      }
+      case 'sqlite.orders': case 'export.orders': {
+        const rows = key === 'sqlite.orders' ? T('SELECT user_id, ship_address, ship_phone FROM orders') : readJson('data/exports/orders_export_2026-11.json');
+        for (const r of rows) hit(r.user_id, { ship_address: r.ship_address, ship_phone: r.ship_phone });
+        break;
+      }
+      case 'sqlite.tickets':
+        for (const r of T('SELECT user_id, message FROM tickets')) {
+          const kinds = detect(r.message).map((x) => x.kind);
+          hit(r.user_id, Object.fromEntries([['message', String(r.message).startsWith('[redacted') ? null : 'text'], ...kinds.map((k) => [k, 'x'])]));
+        }
+        break;
+      case 'sqlite.marketing_list':
+        for (const r of T('SELECT email, name, phone, segment FROM marketing_list')) hit(link(r.email, r.phone), { email: r.email, name: r.name, phone: r.phone, segment: r.segment });
+        break;
+      case 'cache.session':
+        for (const [k, v] of Object.entries(readJson('data/cache/session_cache.json'))) hit(/^user_\d+$/.test(k) ? k : link(v?.email), { name: v?.name, email: v?.email, cart: v?.cart?.length ? 'items' : null });
+        break;
+      case 'json.analytics':
+        for (const f of analyticsFiles()) for (const e of readJson(f)) hit(e.user ?? null, { user: e.user, phone: e.phone_hash_hint, city: e.city });
+        break;
+      case 'log.app': case 'log.access':
+        for (const line of readFileSync(file(LOG_FILES[key]), 'utf8').split('\n')) {
+          if (!line) continue;
+          const ref = (line.match(/user=(user_\d+)/) ?? line.match(/\/api\/users\/(user_\d+)/) ?? [])[1] ?? null;
+          const kinds = detect(line).map((x) => x.kind);
+          if (ref || kinds.length) hit(ref, Object.fromEntries([['subject id', ref], ...kinds.map((k) => [k, 'x'])]));
+        }
+        break;
+      default: return null;
+    }
+    const still = [...people].filter((r) => erased.has(r));
+    return { key, people: people.size, records, unlinked_records: unlinked, fields, deleted_in_main_db_but_here: key === 'sqlite.users' ? 0 : still.length, people_refs: [...people] };
+  }
+
+  // Free-text and log places where personal or secret values should not be. Masked samples only.
+  function sensitiveScan() {
+    const out = [];
+    const scan = (key, where, text) => { for (const f of detect(text)) out.push({ key, where, kind: f.kind, sample: f.sample }); };
+    withDb(true, (d) => d.prepare('SELECT id, user_id, message FROM tickets').all()).forEach((t) => scan('sqlite.tickets', `ticket ${t.id}`, t.message));
+    for (const k of ['log.app', 'log.access']) readFileSync(file(LOG_FILES[k]), 'utf8').split('\n').forEach((l, i) => l && scan(k, `line ${i + 1}`, l));
+    // Structured field that claims to be a hash but holds a plain phone number.
+    for (const f of analyticsFiles()) readJson(f).forEach((e, i) => { const p = normalisePhone(e.phone_hash_hint); if (p) out.push({ key: 'json.analytics', where: `${f.split('/').pop()} #${i}`, kind: 'phone', sample: `${'•'.repeat(6)}${p.slice(-4)}`, note: 'field "phone_hash_hint" holds a plain phone number, not a hash' }); });
+    return out;
+  }
+
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, refsByEmail, ownRecords, people, discover, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
+  return { resolveIdentity, refsByEmail, ownRecords, people, discover, exposure, sensitiveScan, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
 }

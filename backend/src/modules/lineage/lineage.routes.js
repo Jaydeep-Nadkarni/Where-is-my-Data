@@ -10,7 +10,7 @@ const T = z.object({ tenantId: z.uuid() });
 const TS = T.extend({ subjectRef: SubjectRef });
 const Empty = z.object({}).strict();
 
-export function lineageRoutes({ tenantsService, lineage, deletion, trace }) {
+export function lineageRoutes({ tenantsService, lineage, deletion, trace, exposure }) {
   const r = Router();
   const scoped = [requireAuth(), tenantContext(tenantsService)];
   const t = (path) => `/tenants/:tenantId${path}`;
@@ -27,6 +27,11 @@ export function lineageRoutes({ tenantsService, lineage, deletion, trace }) {
   r.post(t('/subjects/:subjectRef/discover'), ...scoped, requirePermission('lineage.read'), validate({ params: TS, body: Empty }), async (req, res) => {
     res.json(await lineage.discover(req.ctx, req.valid.params.subjectRef));
   });
+  // D61: simulated leak scenario over real storage, and the sensitive-data finder. Read-only.
+  r.get(t('/exposure'), ...scoped, requirePermission('lineage.read'),
+    validate({ params: T, query: z.object({ keys: z.string().regex(/^[a-z_.]+(,[a-z_.]+){0,9}$/) }).strict() }),
+    async (req, res) => res.json(await exposure.blastRadius(req.ctx, [...new Set(req.valid.query.keys.split(','))])));
+  r.get(t('/sensitive-scan'), ...scoped, requirePermission('lineage.read'), validate({ params: T }), async (req, res) => res.json(await exposure.sensitive(req.ctx)));
   r.get(t('/seed-people'), ...scoped, requirePermission('lineage.read'),
     validate({ params: T, query: z.object({ q: z.string().max(100).default(''), offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(200).default(50) }).strict() }),
     async (req, res) => { res.json(await trace.people(req.ctx, req.valid.query)); });

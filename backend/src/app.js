@@ -32,6 +32,7 @@ import { createBreachService, breachRoutes } from './modules/breach/breachCheck.
 import { createNetworkService, networkRoutes } from './modules/network/network.js';
 import { createAiService, aiRoutes } from './modules/ai/ai.js';
 import { createLlm } from './services/llm.js';
+import { createExposureService } from './modules/lineage/exposure.service.js';
 import { createInsightsService } from './modules/insights/insights.service.js';
 import { insightsRoutes } from './modules/insights/insights.routes.js';
 import { createLiveBus, livePublisher } from './modules/live/live.js';
@@ -90,7 +91,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
     const deletion = createDeletionService({ pool, audit, signer, lineage });
     const trace = createTraceService({ pool, lineage });
-    app.use(API_PREFIX, lineageRoutes({ tenantsService, lineage, deletion, trace }));
+    app.use(API_PREFIX, lineageRoutes({ tenantsService, lineage, deletion, trace, exposure: createExposureService({ pool, lineage }) }));
     const llm = createLlm({ apiKey: config.llm?.apiKey, model: config.llm?.model, ...(llmFetch ? { fetchImpl: llmFetch, sleep: async () => {} } : {}) });
     let insights = null; // created below, once every service it reads from exists
     const portal = createPortalService({ pool, audit, lineage, deletion, noticeWriter: llm.enabled ? (i) => insights.noticeTemplate(i) : null, onChange: (tenantId) => { liveBus.publish(tenantId, 'subject-requests'); liveBus.publish(tenantId, 'subjects'); } });

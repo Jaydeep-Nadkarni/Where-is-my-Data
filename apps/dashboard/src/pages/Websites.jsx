@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Eye, Globe, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Eye, Fingerprint, Globe, Radar, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
@@ -92,6 +92,7 @@ function Summary() {
           </Card>
         </div>
 
+        <TrackingReach base={base} days={days} />
         {d.forms.length > 0 && (
           <Card title="Personal data you entered on websites" right={<span className="text-xs text-zinc-500">kinds only, values are never recorded</span>}>
             <div className="flex flex-wrap gap-2">{d.forms.map((f) => <Badge key={f.kind} tone="sky">{f.kind} · {f.sites} site{f.sites > 1 ? 's' : ''}</Badge>)}</div>
@@ -106,6 +107,7 @@ function Summary() {
               ? <span className="flex min-w-56 flex-wrap gap-1">{r.tracker_entities.slice(0, 4).map((e) => <Badge key={e} tone="amber">{e}</Badge>)}{r.tracker_entities.length > 4 && <Badge>+{r.tracker_entities.length - 4}</Badge>}</span>
               : <span className="text-zinc-600">none known</span>) },
             { key: 'form_kinds', label: 'You entered', render: (r) => (r.form_kinds.length ? <span className="text-xs text-sky-300">{r.form_kinds.join(', ')}</span> : <span className="text-zinc-600">—</span>) },
+            { key: 'fingerprinting', label: 'Fingerprinting', render: (r) => (r.fingerprinting?.length ? <Badge tone="red" title="Inferred from browser features its scripts used">{r.fingerprinting.join(', ')}</Badge> : <span className="text-zinc-600">—</span>) },
             { key: 'third_party_domains', label: 'Third parties', render: (r) => <span className="tabular-nums">{r.third_party_domains}</span> },
             { key: 'last_seen', label: 'Last seen', render: (r) => <span className="text-xs text-zinc-500">{fmtDate(r.last_seen)}</span> },
             { key: 'go', label: '', render: () => <ChevronRight size={16} className="text-zinc-600" /> },
@@ -114,6 +116,37 @@ function Summary() {
         <EvidenceNote version={d.registry_version} />
       </>}
     </Page>
+  );
+}
+
+const FP_LABEL = { canvas: 'Canvas: drew hidden text and read the pixels back', webgl: 'WebGL: asked for your exact graphics card', audio: 'Audio: rendered silent sound to measure your device', fonts: 'Fonts: measured text in many fonts to list installed fonts' };
+
+// D61 feature 10: how far each tracking company follows you across the sites you visit.
+function TrackingReach({ base, days }) {
+  const r = useAsync(() => api.get(`${base}/tracking-reach?days=${days}`), [base, days], ['websites']);
+  const [open, setOpen] = useState(null);
+  const d = r.data;
+  if (!d || !d.companies.length) return null;
+  const top = d.companies.slice(0, 10);
+  return (
+    <Card title={<span className="flex items-center gap-2"><Radar size={15} className="text-brand-400" />Who follows you around</span>} right={<span className="text-xs text-zinc-500">{d.total_sites} sites visited</span>}>
+      <div className="space-y-1.5">
+        {top.map((c) => (
+          <div key={c.company}>
+            <button type="button" onClick={() => setOpen(open === c.company ? null : c.company)} className="group grid w-full grid-cols-[9rem_1fr_7rem] items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-zinc-800/40">
+              <span className="truncate text-sm font-medium text-zinc-200">{c.company}</span>
+              <span className="h-2.5 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full" style={{ width: `${Math.max(3, c.share)}%`, background: cat(c.category).color }} /></span>
+              <span className="text-right text-xs tabular-nums text-zinc-400"><b className="text-zinc-100">{c.site_count}</b> of {d.total_sites} sites</span>
+            </button>
+            {open === c.company && <div className="mb-2 ml-2 mt-1 flex flex-wrap gap-1.5 rounded-lg border border-zinc-800 p-2.5">
+              <span className="w-full text-xs text-zinc-500">{cat(c.category).label} · {c.requests} requests via {c.domains.join(', ')}</span>
+              {c.sites.map((x) => <Badge key={x}>{x}</Badge>)}
+            </div>}
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-zinc-500">{d.basis} Click a company to see the sites.</p>
+    </Card>
   );
 }
 
@@ -128,6 +161,17 @@ function Site() {
       {s.loading && !s.data ? <Loading /> : s.data && <>
         <EvidenceNote version={s.data.registry_version} />
         <SafetyCard safety={s.data.safety} />
+        {s.data.fingerprinting?.length > 0 && (
+          <Card title={<span className="flex items-center gap-2"><Fingerprint size={15} className="text-red-400" />Possible fingerprinting</span>} right={<Badge tone="amber">Inferred</Badge>}>
+            <p className="mb-3 text-sm text-zinc-400">Scripts on this site used browser features that are typical for identifying your device without cookies. This works even in private mode and after clearing cookies.</p>
+            <Table rows={s.data.fingerprinting} columns={[
+              { key: 'technique', label: 'Technique', render: (r) => <span className="font-medium text-zinc-200">{FP_LABEL[r.technique] ?? r.technique}</span> },
+              { key: 'script_site', label: 'Script from', render: (r) => r.script_site || <span className="text-zinc-500">unknown</span> },
+              { key: 'times', label: 'Times' }, { key: 'last_seen', label: 'Last seen', render: (r) => <span className="text-xs text-zinc-500">{fmtDate(r.last_seen)}</span> },
+            ]} />
+            <p className="mt-2 text-xs text-zinc-500">Only the technique and the script's site are recorded, never what the script read. Some sites use these features for normal reasons (charts, games, image editing).</p>
+          </Card>
+        )}
         <Card>
           <Table rows={s.data.destinations} empty="No destinations recorded." columns={[
             { key: 'request_site', label: 'Destination', render: (r) => <span className="font-medium text-zinc-200">{r.request_site}</span> },

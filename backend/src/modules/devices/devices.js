@@ -151,7 +151,27 @@ export function createDevicesService({ pool, audit }) {
     return { accepted, rejected };
   }
 
-  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections, ingestNetwork, ingestForms };
+  // D61: fingerprinting API use (technique + calling script's site). Inferred signal, evidence level 2.
+  async function ingestFingerprints(device, rows) {
+    let accepted = 0; let rejected = 0;
+    await withTenant(pool, device.tenant_id, async (c) => {
+      for (const r of rows) {
+        const pageSite = registrableDomain(normaliseHost(r.page_host));
+        const scriptSite = r.script_host ? registrableDomain(normaliseHost(r.script_host)) ?? '' : '';
+        if (!pageSite) { rejected += 1; continue; }
+        await c.query(
+          `INSERT INTO fingerprint_observations (tenant_id, device_id, day, page_site, technique, script_site, count, first_seen, last_seen)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           ON CONFLICT (device_id, day, page_site, technique, script_site) DO UPDATE SET count = fingerprint_observations.count + EXCLUDED.count,
+             first_seen = LEAST(fingerprint_observations.first_seen, EXCLUDED.first_seen), last_seen = GREATEST(fingerprint_observations.last_seen, EXCLUDED.last_seen)`,
+          [device.tenant_id, device.id, r.day, pageSite, r.technique, scriptSite, r.count, r.first_seen, r.last_seen]);
+        accepted += 1;
+      }
+    });
+    return { accepted, rejected };
+  }
+
+  return { createEnrolmentCode, enrol, authenticate, list, revoke, ingestConnections, ingestNetwork, ingestForms, ingestFingerprints };
 }
 
 export function requireDeviceToken(devices) {
@@ -179,6 +199,11 @@ const FormRow = z.object({
   day: Day, page_host: Host, action_host: Host, kinds: z.array(z.enum(DATA_KINDS)).min(1).max(9),
   secure: z.boolean(), trackers_present: z.array(Host).max(30), count: z.number().int().min(1).max(10000), first_seen: Ts, last_seen: Ts,
 }).strict();
+const FpRow = z.object({
+  day: Day, page_host: Host, technique: z.enum(['canvas', 'webgl', 'audio', 'fonts']), script_host: Host.nullable(),
+  count: z.number().int().min(1).max(100000), first_seen: Ts, last_seen: Ts,
+}).strict();
+const FpBody = z.object({ fingerprints: z.array(FpRow).min(1).max(200) }).strict();
 const FormsBody = z.object({ forms: z.array(FormRow).min(1).max(200) }).strict();
 const TelemetryBody = z.object({ connections: z.array(Connection).min(1).max(500) }).strict();
 const EnrolBody = z.object({ code: z.string().min(10).max(60), name: z.string().trim().min(1).max(100), kind: Kind }).strict();
@@ -219,6 +244,10 @@ export function devicesRoutes({ devices, tenantsService, rateLimiter }) {
   r.post('/device/forms', requireDeviceToken(devices), validate({ body: FormsBody }), async (req, res) => {
     if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Form records come from the browser extension');
     res.status(202).json(await devices.ingestForms(req.device, req.valid.body.forms));
+  });
+  r.post('/device/fingerprints', requireDeviceToken(devices), validate({ body: FpBody }), async (req, res) => {
+    if (req.device.kind !== 'extension') throw new AppError(409, 'wrong_device_kind', 'Fingerprinting signals come from the browser extension');
+    res.status(202).json(await devices.ingestFingerprints(req.device, req.valid.body.fingerprints));
   });
   r.post('/device/network', requireDeviceToken(devices), validate({ body: NetBody }), async (req, res) => {
     if (req.device.kind !== 'desktop') throw new AppError(409, 'wrong_device_kind', 'Network connections come from the desktop agent');

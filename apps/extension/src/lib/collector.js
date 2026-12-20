@@ -98,3 +98,23 @@ export function createFormAggregator(max = 1000) {
     toJSON() { return [...rows.values()]; },
   };
 }
+
+// Fingerprinting signals waiting for upload (D61), per day, page, technique and calling script host.
+export function createFpAggregator(max = 1000) {
+  let rows = new Map();
+  const key = (r) => `${r.day}|${r.page_host}|${r.technique}|${r.script_host ?? ''}`;
+  return {
+    add({ day, pageHost, technique, scriptHost }) {
+      const iso = new Date().toISOString();
+      const r = { day, page_host: pageHost, technique, script_host: scriptHost ?? null, count: 1, first_seen: iso, last_seen: iso };
+      const k = key(r); const old = rows.get(k);
+      if (old) { old.count += 1; old.last_seen = iso; return; }
+      if (rows.size < max) rows.set(k, r);
+    },
+    take(n = 200) { const out = []; for (const [k, v] of rows) { if (out.length >= n) break; out.push(v); rows.delete(k); } return out; },
+    restore(list) { for (const r of list ?? []) rows.set(key(r), r); },
+    clear() { rows = new Map(); },
+    get size() { return rows.size; },
+    toJSON() { return [...rows.values()]; },
+  };
+}
