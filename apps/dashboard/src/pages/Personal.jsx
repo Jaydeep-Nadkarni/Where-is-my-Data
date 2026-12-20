@@ -27,14 +27,14 @@ export default function Personal() {
         <Stat label="Tracker companies" value={web.data ? new Set(web.data.sites.flatMap((s) => s.tracker_entities)).size : '…'} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <EmailCheck base={base} email={me.user.email} enabled={cfg.data?.email_check_enabled} loading={cfg.loading} />
+        <EmailCheck base={base} email={me.user.email} enabled={cfg.data?.email_check_enabled} loading={cfg.loading} provider={cfg.data?.email_provider_name} />
         <PasswordCheck base={base} />
       </div>
     </Page>
   );
 }
 
-export function EmailCheck({ base, email, enabled, loading }) {
+export function EmailCheck({ base, email, enabled, loading, provider = 'Have I Been Pwned' }) {
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState({});
   const run = async () => { setState({ busy: true }); try { setState({ result: await api.post(`${base}/breach-check/email`, { consent: true }) }); } catch (e) { setState({ error: e }); } };
@@ -44,8 +44,8 @@ export function EmailCheck({ base, email, enabled, loading }) {
       {loading ? <Loading /> : !enabled ? (
         <p className="text-sm text-zinc-400">Switched off: this needs a Have I Been Pwned API key (<code>HIBP_API_KEY</code> in <code>.env</code>, paid). The password check beside this works without it.</p>
       ) : <>
-        <p className="text-sm text-zinc-400">Checks your account email, <span className="text-zinc-200">{email}</span>, against Have I Been Pwned. Your email is sent to that service for this lookup and is not stored by us.</p>
-        <label className="mt-3 flex items-start gap-2 text-sm text-zinc-300"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />I agree to send my email address to Have I Been Pwned for this check.</label>
+        <p className="text-sm text-zinc-400">Checks your account email, <span className="text-zinc-200">{email}</span>, against <span className="text-zinc-200">{provider}</span>{provider === 'XposedOrNot' ? ' (free public breach database, xposedornot.com)' : ''}. Your email is sent to that service for this lookup and is not stored by us.</p>
+        <label className="mt-3 flex items-start gap-2 text-sm text-zinc-300"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />I agree to send my email address to {provider} for this check.</label>
         <div className="mt-3"><Button disabled={!consent || state.busy} onClick={run}>{state.busy ? 'Checking…' : 'Check my email'}</Button></div>
       </>}
       <ErrorBox error={state.error} />
@@ -53,16 +53,16 @@ export function EmailCheck({ base, email, enabled, loading }) {
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-2 text-sm">
             {r.breaches.length ? <Badge tone="red">Found in {r.breaches.length} breach{r.breaches.length > 1 ? 'es' : ''}</Badge> : <Badge tone="green">Not found in known breaches</Badge>}
-            <Badge tone="amber" title="Reported by Have I Been Pwned; not verified by Where is my Data?">Reported by HIBP</Badge>
+            <Badge tone="amber" title={`Reported by ${r.source_name ?? provider}; not verified by Where is my Data?`}>Reported by {r.source_name ?? provider}</Badge>
           </div>
           {r.breaches.map((b) => (
             <div key={b.name} className="rounded border border-zinc-800 p-3 text-sm">
               <div className="flex justify-between"><span className="font-medium text-zinc-200">{b.title}</span><span className="text-zinc-500">{b.breach_date}</span></div>
-              <div className="text-xs text-zinc-500">{b.domain}{b.is_verified ? '' : ' · unverified by HIBP'}</div>
+              <div className="text-xs text-zinc-500">{b.domain}{b.is_verified ? '' : ` · unverified by ${r.source_name ?? provider}`}{b.password_risk ? ` · passwords: ${b.password_risk}` : ''}</div>
               <div className="mt-1 text-xs text-zinc-400">Exposed: {b.data_classes.join(', ')}</div>
             </div>
           ))}
-          {!r.breaches.length && <p className="text-xs text-zinc-500">Not appearing does not mean your data was never exposed; it means it is not in the breaches HIBP has loaded.</p>}
+          {!r.breaches.length && <p className="text-xs text-zinc-500">Not appearing does not mean your data was never exposed; it means it is not in the breaches {r.source_name ?? provider} has loaded.</p>}
         </div>
       )}
     </Card>

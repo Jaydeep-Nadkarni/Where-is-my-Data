@@ -158,3 +158,8 @@ ML engine (internal, 127.0.0.1:8100, bearer ML_ENGINE_TOKEN): `GET /health`, `PO
 - `GET /tenants/:t/notifications?unread=1`, `POST .../notifications/read {ids?}` (none = all), `POST .../notifications/scan`.
 - `GET /tenants/:t/settings`, `PUT .../settings {retention_days?, alerts_off?[]}`; response includes `alert_kinds`.
 - `POST /tenants/:t/reports {kind: incident|customer, ref}` (incidents.read + lineage.read) → 201 {id, sha256, key_id}; `GET .../reports`, `GET .../reports/:id/verify`, `GET .../reports/:id/pdf` (application/pdf).
+
+## Free email breach check (D64)
+
+- `GET /tenants/:t/breach-check` adds `email_provider` (`xposedornot` | `haveibeenpwned`) and `email_provider_name`; `email_check_enabled` is now always true.
+- `POST /tenants/:t/breach-check/email {consent: true}` returns `source`, `source_name`, and breaches with optional `password_risk` and `industry` (XposedOrNot). 429 when the provider's limit is reached.

@@ -26,7 +26,7 @@ function List() {
     <Page title="Incidents" subtitle="Has your data leaked? Check your email and passwords against known breaches, and review suspicious activity in the connected seed app."
       actions={['admin', 'owner'].includes(tenant.role) && <Button variant="secondary" icon={RefreshCw} onClick={run}>Run detection now</Button>}>
       <div className="grid gap-4 lg:grid-cols-2">
-        <EmailCheck base={base} email={me.user.email} enabled={cfg.data?.email_check_enabled} loading={cfg.loading} />
+        <EmailCheck base={base} email={me.user.email} enabled={cfg.data?.email_check_enabled} loading={cfg.loading} provider={cfg.data?.email_provider_name} />
         <PasswordCheck base={base} />
       </div>
       <ErrorBox error={error ?? list.error} />
