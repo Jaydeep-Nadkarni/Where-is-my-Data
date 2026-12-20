@@ -1,9 +1,9 @@
-// DPDPA: how this app lines up with India's Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025.
+// DPDPA section of the Overview page: how this app lines up with India's Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025.
 // A feature map with honest statuses, not a compliance claim. Facts about the law are only those checked against
 // the government's published explainer (PIB, November 2025); anything not verified is marked so.
 import { Link } from 'react-router-dom';
 import { CheckCircle2, CircleDashed, CircleMinus, Info, Scale } from 'lucide-react';
-import { Badge, Card, Page } from '../components/ui.jsx';
+import { Badge, Card } from './ui.jsx';
 
 const STATUS = {
   done: { label: 'In the app', tone: 'green', Icon: CheckCircle2 },
@@ -18,13 +18,13 @@ const GROUPS = [
     hint: 'What the law lets you ask of any company that holds your data, and how this app helps you use it.',
     rows: [
       { section: 'Sec 11', what: 'Know what personal data a company holds about you, and who it was shared with.', status: 'done',
-        how: 'Find a person in the seed app and see every place their data is stored, and which companies the websites you visit pass you to.', to: '/lineage', link: 'Data Lineage' },
+        how: 'Customers of the seed shop sign in to their own user panel and see their details, orders, tickets and every place the shop keeps their data.', to: '/portal', link: 'User panel' },
       { section: 'Sec 12', what: 'Have your data corrected or erased.', status: 'partial',
-        how: 'Erasure: delete a person from the seed app from here; every storage location is cleaned, re-checked, and recorded with a signed receipt. Correction is not built.', to: '/seed', link: 'Seed Data' },
+        how: 'Erasure: a customer asks from the user panel, the shop owner approves it in Seed Data, and every storage location is cleaned, re-checked and recorded with a signed receipt. The customer is told in their inbox. Correction is not built.', to: '/seed', link: 'Seed Data' },
       { section: 'Sec 13', what: 'A way to complain (grievance redressal) before going to the Data Protection Board.', status: 'missing',
         how: 'No grievance form or tracker yet.' },
       { section: 'Rules', what: 'Companies must answer your requests within 90 days.', status: 'partial',
-        how: 'Deletion requests are timestamped, so the 90-day deadline can be checked. There is no reminder or escalation.', to: '/seed', link: 'Seed Data' },
+        how: 'Each request shows its 90-day due date to both the customer and the shop owner. There is no reminder or escalation yet.', to: '/seed', link: 'Seed Data' },
     ],
   },
   {
@@ -48,7 +48,7 @@ const GROUPS = [
       { section: 'Sec 8(5)', what: 'Reasonable security safeguards to prevent a breach.', status: 'done',
         how: 'Each account\'s data is isolated in the database, passwords and tokens are stored only as hashes, and every sensitive action goes into a tamper-evident audit log.', to: '/settings', link: 'Settings' },
       { section: 'Sec 8(6)', what: 'After a breach, tell the affected people without delay: what happened, the likely impact, what is being done, and who to contact.', status: 'partial',
-        how: 'Suspicious access in the seed app opens an incident with the exact people and fields affected, and drafts that notice. Drafts are never sent automatically: a person confirms first.', to: '/incidents', link: 'Incidents' },
+        how: 'Suspicious access in the seed app opens an incident with the exact people and fields affected. Once a person confirms it, one click sends each affected customer a notice with those four parts to their user-panel inbox. The emails are simulated: shown in the app, never sent.', to: '/incidents', link: 'Incidents' },
       { section: 'Sec 8(6)', what: 'Report the breach to the Data Protection Board.', status: 'partial',
         how: 'A structured regulator report draft is generated. The exact Board deadline is in the Rules; we have not verified it against the official text, so the app does not state one.', to: '/incidents', link: 'Incidents' },
       { section: 'Sec 8(9)', what: 'Publish a contact person (or Data Protection Officer) for questions about your data.', status: 'missing',
@@ -59,11 +59,15 @@ const GROUPS = [
   },
 ];
 
-export default function Dpdpa() {
+export default function DpdpaMap() {
   const all = GROUPS.flatMap((g) => g.rows);
   const count = (s) => all.filter((r) => r.status === s).length;
   return (
-    <Page title="DPDPA" subtitle="How this app lines up with India's Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025.">
+    <section className="space-y-4" aria-labelledby="dpdpa-h">
+      <div>
+        <h2 id="dpdpa-h" className="flex items-center gap-2 text-lg font-semibold text-zinc-50"><Scale size={18} className="text-zinc-500" />How we follow the DPDPA</h2>
+        <p className="text-sm text-zinc-400">How this app lines up with India's Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025.</p>
+      </div>
       <div className="flex items-start gap-3 rounded-lg border border-sky-900/60 bg-sky-950/30 p-4 text-sm text-sky-100">
         <Info size={18} className="mt-0.5 shrink-0 text-sky-300" />
         <div>
@@ -101,6 +105,6 @@ export default function Dpdpa() {
           </ul>
         </Card>
       ))}
-    </Page>
+    </section>
   );
 }

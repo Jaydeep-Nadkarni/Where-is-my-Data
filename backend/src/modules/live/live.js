@@ -28,6 +28,7 @@ export function topicFor(path) {
   if (path.startsWith('/api/v1/device/connections')) return 'websites';
   if (path.startsWith('/api/v1/device/network')) return 'network';
   if (path.startsWith('/api/v1/device/forms')) return 'websites';
+  if (path.startsWith('/api/v1/portal/')) return null; // the panel publishes its own changes (portal.service onChange)
   const m = /^\/api\/v1\/tenants\/[^/]+\/([a-z-]+)/.exec(path);
   return m ? m[1] : null;
 }

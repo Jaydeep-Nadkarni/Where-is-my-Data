@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2, Scale,
+  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2, Store,
 } from 'lucide-react';
 import { api } from './api.js';
 import { closeLive, useLiveStatus } from './live.js';
@@ -18,7 +18,6 @@ import Security from './pages/Security.jsx';
 import Policies from './pages/Policies.jsx';
 import AiIntelligence from './pages/AiIntelligence.jsx';
 import SeedData from './pages/SeedData.jsx';
-import Dpdpa from './pages/Dpdpa.jsx';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -33,7 +32,6 @@ const NAV = [
   { to: '/security', label: 'Security Monitoring', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: Siren },
   { to: '/ai', label: 'AI Intelligence', icon: Brain },
-  { to: '/dpdpa', label: 'DPDPA', icon: Scale },
   { to: '/devices', label: 'Devices', icon: Monitor },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -64,6 +62,11 @@ export default function App() {
               </NavLink>
             ))}
           </nav>
+          <div className="px-2 pb-3">
+            <a href="/portal" target="_blank" rel="noopener" className="flex items-center gap-2 rounded-md border border-zinc-800 px-2 py-2 text-sm text-zinc-300 hover:bg-zinc-900">
+              <Store size={16} /><span className="flex-1">Customer user panel</span><span className="text-xs text-zinc-500">opens new tab</span>
+            </a>
+          </div>
           <div className="border-t border-zinc-800 p-3 text-xs text-zinc-500">
             <LiveDot />
             <div className="truncate">{me.user.email}</div>
@@ -77,7 +80,7 @@ export default function App() {
             <Route path="/lineage/*" element={<Lineage />} />
             <Route path="/incidents/*" element={<Incidents />} />
             <Route path="/seed" element={<SeedData />} />
-            <Route path="/dpdpa" element={<Dpdpa />} />
+            <Route path="/dpdpa" element={<Navigate to="/#dpdpa" replace />} />
             <Route path="/personal" element={<Personal />} />
             <Route path="/websites/*" element={<Websites />} />
             <Route path="/devices" element={<Devices />} />

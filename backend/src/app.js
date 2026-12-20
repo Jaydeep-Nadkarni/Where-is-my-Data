@@ -20,6 +20,8 @@ import { createEventsService, eventsRoutes } from './modules/events/events.js';
 import { createLineageService } from './modules/lineage/lineage.service.js';
 import { lineageRoutes } from './modules/lineage/lineage.routes.js';
 import { createDeletionService } from './modules/lineage/deletion.service.js';
+import { createPortalService } from './modules/portal/portal.service.js';
+import { portalRoutes } from './modules/portal/portal.routes.js';
 import { createIncidentsService } from './modules/incidents/incidents.service.js';
 import { incidentsRoutes } from './modules/incidents/incidents.routes.js';
 import { createOverviewService, overviewRoutes } from './modules/analytics/overview.js';
@@ -84,6 +86,8 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
     const deletion = createDeletionService({ pool, audit, signer, lineage });
     app.use(API_PREFIX, lineageRoutes({ tenantsService, lineage, deletion }));
+    const portal = createPortalService({ pool, audit, lineage, deletion, onChange: (tenantId) => { liveBus.publish(tenantId, 'subject-requests'); liveBus.publish(tenantId, 'subjects'); } });
+    app.use(API_PREFIX, portalRoutes({ portal, tenantsService, rateLimiter, cookieSecure: config.cookieSecure }));
     app.use(API_PREFIX, incidentsRoutes({ tenantsService, incidents }));
     app.use(API_PREFIX, overviewRoutes({ tenantsService, overviewService: createOverviewService({ pool }) }));
     const devices = createDevicesService({ pool, audit });

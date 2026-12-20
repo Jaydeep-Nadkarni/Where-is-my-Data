@@ -47,6 +47,23 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
     };
   }
 
+  // User panel sign-in: the ids of users whose stored email equals this one (normalised). Callers must refuse
+  // anything but exactly one match, so a shared or reused email never opens someone else's records.
+  function refsByEmail(email) {
+    const want = normaliseEmail(email);
+    if (!want) return [];
+    return withDb(true, (d) => d.prepare('SELECT id, email FROM users WHERE email IS NOT NULL').all()).filter((u) => normaliseEmail(u.email) === want).map((u) => u.id);
+  }
+
+  // The person's own records, for showing to that person in the user panel.
+  function ownRecords(ref) {
+    return withDb(true, (d) => ({
+      profile: (() => { const u = d.prepare('SELECT id, name, email, phone, dob, city, pincode, address, created_at FROM users WHERE id = ?').get(ref); return u ? { ...u } : null; })(),
+      orders: d.prepare('SELECT id, item, amount, status, ship_address, ship_phone, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC').all(ref).map((r) => ({ ...r })),
+      tickets: d.prepare('SELECT id, subject, message, created_at FROM tickets WHERE user_id = ? ORDER BY created_at DESC').all(ref).map((r) => ({ ...r })),
+    }));
+  }
+
   // ── per-asset discovery (pure reads) ──
   const finders = {
     'sqlite.users': (id) => withDb(true, (d) => {
@@ -355,5 +372,5 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
 
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, discover, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
+  return { resolveIdentity, refsByEmail, ownRecords, discover, dump, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
 }

@@ -14,7 +14,10 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Seed app connected to your account, reporting live (hook on) | Done | event from a real seed request arrived in your space |
 | Consent management, retention | **Removed** at the owner's request (D50); competition consent criteria no longer met | restorable from git |
 | Delete a person from the seed app (all 10 storage places, re-checked, signed receipt) | Done (D54) | integration tests on scratch copies, including the running Python seed app; not run on your real seed data |
-| DPDPA page: feature map with honest statuses, no compliance claim | Done | browser check |
+| DPDPA map: now a section at the bottom of Overview (separate page removed; /dpdpa redirects) | Done | browser check |
+| Customer user panel at /portal (D55): a seed shop customer signs in with a simulated email code, sees their details, orders, tickets and every storage place | Done | integration tests; signed in as a real seed customer in the browser (view only) |
+| Customer deletion requests: asked in the panel, approved or rejected by you in Seed Data, approval deletes from the seed app, customer told in their inbox | Done | integration tests on scratch copies; not approved on your real seed data |
+| Simulated breach emails: after you confirm an incident, one notice per affected customer in their panel inbox, never sent outside the app | Done | integration tests; not sent from your real incidents |
 | Websites and Trackers page redesign | Done | browser check |
 | Data discovery and storage lineage for the seed app (read-only) | Done | integration tests |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
@@ -34,7 +37,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Test results (last run)
 
-- Backend integration 68/68 · unit 28/28 · ML engine 7/7 (not rerun) · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
+- Backend integration 75/75 · unit 28/28 · ML engine 7/7 (not rerun) · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
 - Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
 
 ## Open questions for the owner
@@ -42,7 +45,6 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 - AI-based policy reading: no `LLM_API_KEY` set, so policy reading uses keyword rules. Needs a provider choice and key.
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
-- DPDPA guidance page: proposed, awaiting the owner's go-ahead.
 - Legacy enterprise rows are hidden, not deleted; delete them?
 
 ## Known limits
@@ -54,6 +56,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 - Safety score is a heuristic (safety-v1), not a security audit. Form check sees kinds, not whether a tracker actually received them (shown as inferred).
 - After updating the extension, it must be reloaded in chrome://extensions.
 - No automated UI tests.
+- User panel sign-in is simulated (code shown on screen), and the start screen tells anyone whether an email is a customer; fine for synthetic data, not for real users.
 
 ## How to run
 
@@ -63,6 +66,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Customer user panel with deletion requests and simulated breach emails (D55, migration 0012); DPDPA map moved into Overview |
 | 2026-12-20 | Delete a person from the seed app (D54, migration 0011); DPDPA page; Websites page redesign; spacing between cards on every page |
 | 2026-12-20 | Extension safety score, warning and form check; per-website data-flow graph; leak checks on Incidents; AI page with charts (D52, D53) |
 | 2026-12-20 | Live updates over Socket.IO; Seed Data page |

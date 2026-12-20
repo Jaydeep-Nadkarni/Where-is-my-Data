@@ -1,6 +1,6 @@
 // Everything the seed app stores, shown directly from its real files (page by page), and deleting a person from it (D54).
 import { useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Database, FileJson, FileText, HardDrive, Search, ShieldCheck, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, Inbox, ChevronLeft, ChevronRight, Database, FileJson, FileText, HardDrive, Search, ShieldCheck, Trash2, XCircle } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
 import { useAsync } from '../useAsync.js';
@@ -28,6 +28,7 @@ export default function SeedData() {
 
   return (
     <Page title="Seed Data" subtitle="Everything the seed app stores, read straight from its database, logs and files. Viewing changes nothing; deleting a person below changes the seed app's real data.">
+      <CustomerRequests base={base} />
       <DeletePerson base={base} person={person} setPerson={setPerson} />
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
         <Card title="Storage locations">
@@ -156,5 +157,56 @@ function DeletePerson({ base, person, setPerson }) {
         )}
       </Card>
     </div>
+  );
+}
+
+// Deletion requests from customers in the user panel (D55). Approving runs the same deletion as below.
+const REQ_TONE = { pending: 'amber', completed: 'green', completed_with_exceptions: 'amber', rejected: 'red', withdrawn: 'zinc' };
+function CustomerRequests({ base }) {
+  const reqs = useAsync(() => api.get(`${base}/subject-requests`), [base], ['subject-requests']);
+  const [open, setOpen] = useState(null);
+  const [form, setForm] = useState({ confirm: '', note: '' });
+  const [state, setState] = useState({});
+  const list = reqs.data?.requests ?? [];
+  const pending = list.filter((r) => r.status === 'pending').length;
+  async function decide(r, decision) {
+    setState({ busy: true });
+    try {
+      const body = decision === 'approve' ? { decision, confirm: form.confirm, ...(form.note.trim() ? { note: form.note.trim() } : {}) } : { decision, note: form.note.trim() };
+      const out = await api.post(`${base}/subject-requests/${r.id}/decide`, body);
+      setState({ done: `${r.subject_ref}: ${out.status.replaceAll('_', ' ')}. They have been told in their inbox.` }); setOpen(null); setForm({ confirm: '', note: '' }); reqs.reload();
+    } catch (err) { setState({ error: err }); }
+  }
+  return (
+    <Card title={<span className="flex items-center gap-2"><Inbox size={15} className="text-zinc-500" />Requests from customers</span>}
+      right={<span className="text-xs text-zinc-500">{pending} waiting · customers ask from the <a href="/portal" target="_blank" rel="noopener" className="text-sky-400 hover:underline">user panel</a></span>}>
+      {!list.length ? <Empty>No customer has asked for anything yet.</Empty> : (
+        <ul className="divide-y divide-zinc-800">
+          {list.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-zinc-200">{r.subject_ref}</span>
+                <span className="text-zinc-400">wants their data deleted{r.reason ? `: "${r.reason}"` : ''}</span>
+                <span className="flex-1" />
+                {r.status === 'pending' && <span className="text-xs text-zinc-500">answer by {new Date(r.due_at).toLocaleDateString('en-IN')}</span>}
+                <Badge tone={REQ_TONE[r.status]}>{r.status.replaceAll('_', ' ')}</Badge>
+                {r.status === 'pending' && <Button variant="secondary" onClick={() => { setOpen(open === r.id ? null : r.id); setForm({ confirm: '', note: '' }); setState({}); }}>Review</Button>}
+              </div>
+              {open === r.id && (
+                <div className="mt-3 grid gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-3 md:grid-cols-[1fr_1fr_auto_auto] md:items-center">
+                  <Input value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} placeholder={`Type ${r.subject_ref} to approve`} aria-label="Confirm id" />
+                  <Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Note to the customer (needed to reject)" maxLength={1000} aria-label="Note" />
+                  <Button variant="danger" icon={Trash2} disabled={state.busy || form.confirm !== r.subject_ref} onClick={() => decide(r, 'approve')}>Approve and delete</Button>
+                  <Button variant="secondary" disabled={state.busy || !form.note.trim()} onClick={() => decide(r, 'reject')}>Reject</Button>
+                  <p className="text-xs text-zinc-500 md:col-span-4">Approving deletes this person from every place in the seed app, keeps their orders without personal details, and cannot be undone.</p>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {state.done && <p className="mt-2 text-sm text-emerald-300">{state.done}</p>}
+      <ErrorBox error={state.error} />
+    </Card>
   );
 }

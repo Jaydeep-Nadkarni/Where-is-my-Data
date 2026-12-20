@@ -3,6 +3,7 @@ import { Database, Siren, Activity, Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
 import { useAsync } from '../useAsync.js';
+import DpdpaMap from '../components/DpdpaMap.jsx';
 import { Card, ErrorBox, Loading, Page, Stat, Empty, Badge, statusTone } from '../components/ui.jsx';
 
 const sum = (o = {}) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -47,6 +48,7 @@ export default function Overview() {
           </dl>
         </Card>
       </div>
+      <div id="dpdpa" className="pt-4"><DpdpaMap /></div>
     </Page>
   );
 }
