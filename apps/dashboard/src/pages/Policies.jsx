@@ -58,7 +58,7 @@ function Report() {
   return (
     <Page title={`Privacy policy: ${d.data.site}`} subtitle={<a className="text-sky-400" href={r.source_url} target="_blank" rel="noopener noreferrer">{r.source_url}</a>}
       actions={<Button variant="secondary" icon={ArrowLeft} onClick={() => nav('..')}>Back</Button>}>
-      <p className="text-xs text-zinc-500"><Badge tone="amber">Unverified</Badge> These are statements in the policy, matched by rules ({r.method}). They say what the company claims, not what it does. Document SHA-256 <code>{r.document_sha256.slice(0, 16)}…</code>, analysed {fmtDate(d.data.created_at)}.</p>
+      <p className="text-xs text-zinc-500"><Badge tone="amber">Unverified</Badge> These are statements in the policy, found by {r.method === 'rules-v1' ? 'keyword rules' : 'an LLM'} ({r.method}){r.method_note ? `; ${r.method_note}` : ''}. They say what the company claims, not what it does. Document SHA-256 <code>{r.document_sha256.slice(0, 16)}…</code>, analysed {fmtDate(d.data.created_at)}.</p>
       <Card title="Declared vs observed">
         <p className="text-sm text-zinc-400">{c.basis}.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">

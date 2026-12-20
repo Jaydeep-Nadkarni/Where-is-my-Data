@@ -27,7 +27,8 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Personal breach check: password (k-anonymity) | Done | real Pwned Passwords API |
 | Personal breach check: email (HIBP) | Built, off | needs paid `HIBP_API_KEY`; tested against a stand-in only |
 | Desktop app (Electron) + Windows connection agent | Done | real run on the dev PC, revocation checked |
-| ML engine: policy reader (rules), observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
+| ML engine: policy reader, observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
+| Policy reader uses Groq (openai/gpt-oss-120b, strict JSON schema) when `LLM_API_KEY` is set, keyword rules as fallback (D57) | Done | 40-sentence set: recall 0.85 vs 0.76 rules, precision 1.0 both; live mozilla.org policy found 8 of 9 topics vs 6 with rules (about 21 s); injection sentences got no labels |
 | Live dashboard updates (Socket.IO, topic-only messages) | Done | integration tests (3) |
 | Seed Data page: everything the seed app stores, read-only, paged | Done | integration test |
 | Extension safety score (0–100, every deduction explained), toolbar badge, warning on sites under 50 | Done | unit tests; popup rendered with real canva.com connections (84/100) |
@@ -38,12 +39,11 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Test results (last run)
 
-- Backend integration 78/78 · unit 28/28 · ML engine 7/7 (not rerun) · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
-- Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
+- Backend integration 78/78 · unit 28/28 · ML engine 12/12 · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
+- Policy reader eval (40 hand-written sentences, sanity check, not a benchmark): rules precision 1.0 / recall 0.76; Groq LLM precision 1.0 / recall 0.85
 
 ## Open questions for the owner
 
-- AI-based policy reading: no `LLM_API_KEY` set, so policy reading uses keyword rules. Needs a provider choice and key.
 - Email breach check: needs a paid HIBP key if wanted for the demo.
 
 - Legacy enterprise rows are hidden, not deleted; delete them?
@@ -57,6 +57,8 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 - Safety score is a heuristic (safety-v1), not a security audit. Form check sees kinds, not whether a tracker actually received them (shown as inferred).
 - After updating the extension, it must be reloaded in chrome://extensions.
 - No automated UI tests.
+- Groq free tier allows 8,000 tokens a minute, so a long policy takes 20 s to 2 min; past 120 sentences or the time budget, the rest is read by the keyword rules (the report says so). Policy text is sent to Groq; nothing personal is.
+- The ML engine window started by start.bat must be restarted to pick up the LLM.
 - User panel sign-in is simulated (code shown on screen), and the start screen tells anyone whether an email is a customer; fine for synthetic data, not for real users.
 
 ## How to run
@@ -67,6 +69,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Policy reader uses Groq LLM with rules fallback (D57) |
 | 2026-12-20 | Per-customer data trace in Data Lineage (D56) |
 | 2026-12-20 | Customer user panel with deletion requests and simulated breach emails (D55, migration 0012); DPDPA map moved into Overview |
 | 2026-12-20 | Delete a person from the seed app (D54, migration 0011); DPDPA page; Websites page redesign; spacing between cards on every page |

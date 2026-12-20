@@ -1,7 +1,7 @@
 """Privacy policy text extraction and clause classification.
 
 Method: deterministic, transparent rules (keyword and phrase patterns per category) applied sentence by
-sentence. No LLM is used here. Every claim keeps its source excerpt and the document hash, and every claim
+sentence. An optional LLM (llm.py, D57) labels the same sentences when configured; rules are the fallback. Every claim keeps its source excerpt and the document hash, and every claim
 is marked "unverified": it states what the policy says, not what the company does. Confidence is a rule
 heuristic (how many independent cues matched), not a calibrated probability.
 """
@@ -85,18 +85,37 @@ def classify(sentence: str):
     return out
 
 
-def analyse(text: str, source_url: str, max_per_category: int = 5):
+def analyse(text: str, source_url: str, max_per_category: int = 5, use_llm: bool = True):
     doc_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
     claims = {c: [] for c in CATEGORIES}
     lower = text.lower()
-    for s in sentences(text):
-        for cat, hits in classify(s).items():
+    sents = list(sentences(text))
+    llm_labels, method, llm_note = None, "rules-v1", None
+    if use_llm:
+        from . import llm  # optional; falls back to rules on any failure
+        if llm.config()["enabled"]:
+            llm_labels = llm.classify_many(sents)
+            if llm_labels is None:
+                llm_note = "LLM unavailable; keyword rules used"
+            else:
+                method = llm.METHOD
+                if len(llm_labels) < len(sents):
+                    llm_note = f"LLM read {len(llm_labels)} of {len(sents)} sentences; keyword rules covered the rest"
+    for i, s in enumerate(sents):
+        rule_hits = classify(s)
+        if llm_labels is not None and i in llm_labels:
+            for cat in llm_labels[i]:
+                if len(claims[cat]) < max_per_category:
+                    # Confidence is not calibrated: higher when the keyword rules agree with the model.
+                    claims[cat].append({"excerpt": s, "confidence": 0.8 if cat in rule_hits else 0.6, "method": method, "verification": "unverified"})
+            continue
+        for cat, hits in rule_hits.items():
             if len(claims[cat]) < max_per_category:
                 claims[cat].append({"excerpt": s, "confidence": round(min(0.9, 0.45 + 0.15 * hits), 2), "method": "rules-v1", "verification": "unverified"})
     entities = sorted(e for e, al in ENTITY_ALIASES.items() if any(re.search(r"\b" + re.escape(a.strip()) + r"\b", lower) for a in al))
     retention_periods = sorted(set(m.group(0) for m in re.finditer(r"\b\d+\s*(?:days|months|years)\b", lower)))[:10]
     return {
-        "source_url": source_url, "document_sha256": doc_hash, "characters": len(text), "method": "rules-v1",
+        "source_url": source_url, "document_sha256": doc_hash, "characters": len(text), "method": method, "method_note": llm_note,
         "claims": claims, "categories_found": sorted(c for c, v in claims.items() if v), "categories_missing": sorted(c for c, v in claims.items() if not v),
         "named_third_parties": entities, "retention_periods": retention_periods,
     }

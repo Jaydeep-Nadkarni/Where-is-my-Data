@@ -26,7 +26,7 @@ async function mlFetch(url, opts) {
 }
 
 before(async () => {
-  engine = spawn('python', ['-m', 'uvicorn', 'wimd_ml.app:app', '--host', '127.0.0.1', '--port', String(PORT)], { cwd: ENGINE_DIR, env: { ...process.env, ML_ENGINE_TOKEN: 'itest-token' }, stdio: 'ignore' });
+  engine = spawn('python', ['-m', 'uvicorn', 'wimd_ml.app:app', '--host', '127.0.0.1', '--port', String(PORT)], { cwd: ENGINE_DIR, env: { ...process.env, ML_ENGINE_TOKEN: 'itest-token', LLM_DISABLED: '1' }, stdio: 'ignore' });
   for (let i = 0; i < 60; i += 1) { try { if ((await fetch(`${ML}/health`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 250)); }
   env = await bootstrap({ configOver: { mlEngineUrl: ML, mlEngineToken: 'itest-token' }, mlFetch });
   owner = await newUser(env.url, 'aiowner');
@@ -86,7 +86,7 @@ describe('through the API', () => {
       const u = await newUser(env2.url, 'noml');
       const b = `${API}/tenants/${u.personalTenant.id}`;
       assert.equal((await u.c.post(`${b}/policies`, { url: 'https://shop.test/privacy' })).status, 503);
-      const st = (await u.c.get(`${b}/ai/status`)).body; assert.equal(st.ml_engine_configured, false); assert.equal(st.ml_engine_reachable, false);
+      const st = (await u.c.get(`${b}/ai/status`)).body; assert.equal(st.ml_engine_configured, false); assert.equal(st.ml_engine_reachable, false); assert.equal(st.llm, null); assert.equal(st.policy_method, 'rules-v1');
     } finally { await env2.close(); }
   });
 });
