@@ -12,7 +12,10 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Backend foundation (auth, one personal space per account, row-level isolation, tamper-evident audit log) | Done | integration tests |
 | Single-user: enterprise mode, workspace switcher, members removed (D51) | Done | integration test: no creation, legacy rows hidden |
 | Seed app connected to your account, reporting live (hook on) | Done | event from a real seed request arrived in your space |
-| Consent management, erasure, retention | **Removed** at the owner's request (D50); competition consent/erasure criteria no longer met | restorable from git |
+| Consent management, retention | **Removed** at the owner's request (D50); competition consent criteria no longer met | restorable from git |
+| Delete a person from the seed app (all 10 storage places, re-checked, signed receipt) | Done (D54) | integration tests on scratch copies, including the running Python seed app; not run on your real seed data |
+| DPDPA page: feature map with honest statuses, no compliance claim | Done | browser check |
+| Websites and Trackers page redesign | Done | browser check |
 | Data discovery and storage lineage for the seed app (read-only) | Done | integration tests |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
 | Dashboard (all 12 sections) | Done | clicked through against the live backend |
@@ -31,7 +34,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Test results (last run)
 
-- Backend integration 60/60 · unit 28/28 · ML engine 7/7 (not rerun) · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
+- Backend integration 68/68 · unit 28/28 · ML engine 7/7 (not rerun) · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
 - Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
 
 ## Open questions for the owner
@@ -60,6 +63,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Delete a person from the seed app (D54, migration 0011); DPDPA page; Websites page redesign; spacing between cards on every page |
 | 2026-12-20 | Extension safety score, warning and form check; per-website data-flow graph; leak checks on Incidents; AI page with charts (D52, D53) |
 | 2026-12-20 | Live updates over Socket.IO; Seed Data page |
 | 2026-12-20 | Single-user: enterprise mode removed; seed app moved to your account and reporting live; start.bat starts it |

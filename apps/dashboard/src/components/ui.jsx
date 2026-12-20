@@ -10,7 +10,7 @@ export function Page({ title, subtitle, actions, children }) {
         </div>
         {actions && <div className="flex gap-2">{actions}</div>}
       </div>
-      {children}
+      <div className="space-y-4">{children}</div>
     </div>
   );
 }

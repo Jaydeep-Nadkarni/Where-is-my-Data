@@ -32,6 +32,8 @@ Last updated: 2026-12-20 (end of Phase 8)
 
 | Safety score, warning, form check (D52, D53), migration 0010, `/device/forms`; dashboard data-flow graph per website, leak checks on Incidents, AI page charts | `packages/shared/src/{safety,forms}.js`, `apps/extension/src/{sw,content,popup}.js`, `backend/src/modules/{devices,websites}`, `apps/dashboard/src/pages/{Lineage,AiIntelligence,Incidents}.jsx` | shared 9/9, extension 7/7, integration 60/60; popup rendered with stubbed Chrome APIs; dashboard pages checked in the browser with a synthetic test account. Content script not yet run in real Chrome |
 
+| Seed deletion (D54): delete a person from every seed storage place with re-check and signed receipt; DPDPA page; Websites page redesign | `backend/src/modules/lineage/deletion.service.js`, migration 0011, `apps/dashboard/src/pages/{SeedData,Dpdpa,Websites}.jsx` | `deletion.test.js` 8/8 on scratch copies (incl. the running Python seed app's API afterwards); integration 68/68. Delete UI not clicked through: the only linked seed app holds your real data |
+
 ## Test results (2026-12-20)
 
 - Latest run (after D52/D53): backend unit 28/28, integration 60/60, shared 9/9, extension 7/7, desktop 6/6, schemas 5/5; dashboard builds; seed:verify pristine 20/20.

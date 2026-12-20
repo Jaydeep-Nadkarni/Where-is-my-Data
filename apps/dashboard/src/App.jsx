@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2,
+  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2, Scale,
 } from 'lucide-react';
 import { api } from './api.js';
 import { closeLive, useLiveStatus } from './live.js';
@@ -18,6 +18,7 @@ import Security from './pages/Security.jsx';
 import Policies from './pages/Policies.jsx';
 import AiIntelligence from './pages/AiIntelligence.jsx';
 import SeedData from './pages/SeedData.jsx';
+import Dpdpa from './pages/Dpdpa.jsx';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -32,6 +33,7 @@ const NAV = [
   { to: '/security', label: 'Security Monitoring', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: Siren },
   { to: '/ai', label: 'AI Intelligence', icon: Brain },
+  { to: '/dpdpa', label: 'DPDPA', icon: Scale },
   { to: '/devices', label: 'Devices', icon: Monitor },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -75,6 +77,7 @@ export default function App() {
             <Route path="/lineage/*" element={<Lineage />} />
             <Route path="/incidents/*" element={<Incidents />} />
             <Route path="/seed" element={<SeedData />} />
+            <Route path="/dpdpa" element={<Dpdpa />} />
             <Route path="/personal" element={<Personal />} />
             <Route path="/websites/*" element={<Websites />} />
             <Route path="/devices" element={<Devices />} />

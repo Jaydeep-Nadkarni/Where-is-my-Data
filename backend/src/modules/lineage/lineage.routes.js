@@ -1,4 +1,4 @@
-// HTTP routes for the seed app integration, storage registry, lineage and read-only subject discovery.
+// HTTP routes for the seed app integration, storage registry, lineage, subject discovery and deletion (D54).
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
@@ -10,7 +10,7 @@ const T = z.object({ tenantId: z.uuid() });
 const TS = T.extend({ subjectRef: SubjectRef });
 const Empty = z.object({}).strict();
 
-export function lineageRoutes({ tenantsService, lineage }) {
+export function lineageRoutes({ tenantsService, lineage, deletion }) {
   const r = Router();
   const scoped = [requireAuth(), tenantContext(tenantsService)];
   const t = (path) => `/tenants/:tenantId${path}`;
@@ -33,5 +33,21 @@ export function lineageRoutes({ tenantsService, lineage }) {
       res.set('Cache-Control', 'no-store');
       res.json(await lineage.dump(req.ctx, req.valid.params.key, req.valid.query));
     });
+  // Delete a person from the seed app's storage. The body must repeat the id as confirmation.
+  r.post(t('/subjects/:subjectRef/delete'), ...scoped, requirePermission('lineage.manage'),
+    validate({ params: TS, body: z.object({ confirm: z.string().max(200) }).strict() }), async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.status(201).json(await deletion.deleteSubject(req.ctx, req.valid.params.subjectRef, req.valid.body));
+    });
+  r.get(t('/deletions'), ...scoped, requirePermission('lineage.manage'), validate({ params: T }), async (req, res) => {
+    res.json({ deletions: await deletion.list(req.ctx.tenant.id) });
+  });
+  const TI = T.extend({ id: z.uuid() });
+  r.get(t('/deletions/:id'), ...scoped, requirePermission('lineage.manage'), validate({ params: TI }), async (req, res) => {
+    res.json(await deletion.get(req.ctx.tenant.id, req.valid.params.id));
+  });
+  r.get(t('/deletions/:id/verify'), ...scoped, requirePermission('lineage.manage'), validate({ params: TI }), async (req, res) => {
+    res.json(await deletion.verify(req.ctx.tenant.id, req.valid.params.id));
+  });
   return r;
 }
