@@ -15,7 +15,7 @@ const stateBadge = (s) => (['CONFIRMED', 'CONTAINMENT'].includes(s) ? <Evidence.
 function List() {
   const { base, tenant } = useSession();
   const nav = useNavigate();
-  const list = useAsync(() => api.get(`${base}/incidents?limit=100`), [base]);
+  const list = useAsync(() => api.get(`${base}/incidents?limit=100`), [base], ['incidents']);
   const [error, setError] = useState(null);
   const run = async () => { setError(null); try { await api.post(`${base}/detection/run`); await list.reload(); } catch (e) { setError(e); } };
   return (
@@ -44,7 +44,7 @@ function Detail() {
   const { id } = useParams();
   const { base, tenant } = useSession();
   const nav = useNavigate();
-  const d = useAsync(() => api.get(`${base}/incidents/${id}`), [base, id]);
+  const d = useAsync(() => api.get(`${base}/incidents/${id}`), [base, id], ['incidents']);
   const drafts = useAsync(() => api.get(`${base}/incidents/${id}/drafts`), [base, id]);
   const [note, setNote] = useState('');
   const [error, setError] = useState(null);

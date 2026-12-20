@@ -14,8 +14,8 @@ async function sha1Hex(text) {
 
 export default function Personal() {
   const { base, me } = useSession();
-  const web = useAsync(() => api.get(`${base}/websites?days=30`), [base]);
-  const devices = useAsync(() => api.get(`${base}/devices`), [base]);
+  const web = useAsync(() => api.get(`${base}/websites?days=30`), [base], ['websites']);
+  const devices = useAsync(() => api.get(`${base}/devices`), [base], ['devices']);
   const cfg = useAsync(() => api.get(`${base}/breach-check`), [base]);
   const active = devices.data?.devices.filter((d) => !d.revoked_at).length ?? 0;
   return (

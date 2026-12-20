@@ -18,7 +18,7 @@ const Schema = z.object({
   REDIS_URL: url(['redis:', 'rediss:']),
   AUDIT_SIGNING_KEY_PATH: z.string().min(1).default('./keys/audit_ed25519.pem'),
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
-  // Root of the integrated seed app's storage (shop.db, logs/, data/). Unset: discovery and erasure answer 503.
+  // Root of the integrated seed app's storage (shop.db, logs/, data/). Unset: discovery answers 503.
   SEED_APP_DIR: z.string().min(1).optional(),
   // Have I Been Pwned API key for the personal email breach check (D37). Empty: the check is disabled.
   // Internal ML engine (Phase 8). Both must be set for policy analysis and anomaly ranking.

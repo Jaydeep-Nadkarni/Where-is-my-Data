@@ -8,7 +8,7 @@ import { Badge, Card, ErrorBox, Loading, Page, Select, Stat, Table, fmtDate } fr
 export default function Security() {
   const { base } = useSession();
   const [days, setDays] = useState(7);
-  const n = useAsync(() => api.get(`${base}/network?days=${days}`), [base, days]);
+  const n = useAsync(() => api.get(`${base}/network?days=${days}`), [base, days], ['network']);
   if (n.loading && !n.data) return <Loading />;
   const d = n.data;
   return (

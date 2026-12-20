@@ -7,14 +7,13 @@ import { requireAuth } from '../auth/auth.middleware.js';
 import { tenantContext, requirePermission } from '../tenants/tenant.middleware.js';
 import { withTenant, withSystem } from '../../db/context.js';
 import { newToken, tokenHash } from '../../utils/tokens.js';
-import { AppError, notFound, unauthorized } from '../../utils/errors.js';
+import { notFound, unauthorized } from '../../utils/errors.js';
 
 export const SERVICE_TOKEN_PREFIX = 'wimd_st_';
 const COLS = 'id, tenant_id, name, source, created_by, created_at, last_used_at, revoked_at';
 
 export function createServiceTokenService({ pool, audit }) {
   async function create(ctx, { name, source }) {
-    if (ctx.tenant.mode !== 'enterprise') throw new AppError(409, 'personal_tenant', 'Service tokens are only available to enterprise tenants');
     const token = newToken(SERVICE_TOKEN_PREFIX);
     const row = await withTenant(pool, ctx.tenant.id, async (c) => {
       const { rows } = await c.query(
@@ -44,7 +43,7 @@ export function createServiceTokenService({ pool, audit }) {
       `SELECT t.id, t.tenant_id, t.source, n.mode FROM service_tokens t JOIN tenants n ON n.id = t.tenant_id
        WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, [tokenHash(token)],
     )).rows[0]);
-    if (!row || row.mode !== 'enterprise') return null;
+    if (!row || row.mode !== 'personal') return null; // tokens of retired enterprise workspaces no longer work
     await withTenant(pool, row.tenant_id, (c) => c.query("UPDATE service_tokens SET last_used_at = now() WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '60 seconds')", [row.id]));
     return { id: row.id, tenantId: row.tenant_id, source: row.source };
   }

@@ -1,24 +1,13 @@
-// Discovery and erasure adapter for the CodeBharat seed app's real storage (SQLite, JSON, logs, cache, backup).
-// - discover() is read-only and returns locators and counts, never personal values.
-// - eraseAsset() works on the current state of one asset, so it is idempotent and safe to retry.
-// - Files are rewritten atomically (temp file + rename) and only if they did not change since they were read.
-import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, existsSync, rmSync } from 'node:fs';
+// Read-only discovery adapter for the CodeBharat seed app's real storage (SQLite, JSON, logs, cache, backup).
+// discover() returns locators and counts, never personal values. Nothing here writes to the seed app.
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { normalisePhone, normaliseEmail, strongMatchInText, redactText, refPattern } from './identity.js';
-import { canonicalJson } from '../../modules/audit/chain.js';
+import { normalisePhone, normaliseEmail, strongMatchInText, refPattern } from './identity.js';
 
 const USER_PII = ['name', 'email', 'phone', 'dob', 'city', 'pincode', 'address'];
-const sha = (s) => createHash('sha256').update(s).digest('hex');
-export const pseudonymFor = (requestId, ref) => `erased_${sha(`${requestId}:${ref}`).slice(0, 12)}`;
 
-export class ConcurrentModificationError extends Error {
-  constructor(message) { super(message); this.name = 'ConcurrentModificationError'; }
-}
-
-// beforeReplace: test-only hook, called after the new content is written to a temp file and before the swap.
-export function createSeedAdapter({ rootDir, beforeReplace }) {
+export function createSeedAdapter({ rootDir }) {
   const root = resolve(rootDir);
   const file = (rel) => {
     const p = resolve(root, rel);
@@ -157,158 +146,6 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
     return assets;
   }
 
-  // ── erasure helpers ──
-  // Rewrites one file atomically; refuses if the file changed between read and write (e.g. the app appended a line).
-  function rewriteFile(rel, transform) {
-    const p = file(rel);
-    const before = readFileSync(p);
-    const st = statSync(p);
-    const { content, changed } = transform(before.toString('utf8'));
-    if (!changed) return { processed: 0, before_hash: sha(before), after_hash: sha(before) };
-    const tmp = `${p}.wimd-tmp`;
-    writeFileSync(tmp, content, { flag: 'w' });
-    beforeReplace?.(rel);
-    const now = statSync(p);
-    if (now.size !== st.size || now.mtimeMs !== st.mtimeMs) { rmSync(tmp, { force: true }); throw new ConcurrentModificationError(`${rel} changed during erasure; retry`); }
-    renameSync(tmp, p);
-    return { processed: changed, before_hash: sha(before), after_hash: sha(Buffer.from(content)) };
-  }
-
-  const jsonOut = (v) => JSON.stringify(v, null, 1); // same layout as the seed's json.dump(indent=1)
-
-  function sqliteAsset(fn) {
-    return withDb(false, (d) => {
-      d.exec('BEGIN IMMEDIATE');
-      try {
-        const out = fn(d);
-        d.exec('COMMIT');
-        return out;
-      } catch (err) { d.exec('ROLLBACK'); throw err; }
-    });
-  }
-  const rowsHash = (rows) => sha(canonicalJson(rows.map((r) => ({ ...r }))));
-
-  const erasers = {
-    'sqlite.users': (id) => sqliteAsset((d) => {
-      const before = d.prepare('SELECT * FROM users WHERE id = ?').all(id.subject_ref);
-      const r = d.prepare(`UPDATE users SET name = NULL, email = NULL, phone = NULL, dob = NULL, city = NULL, pincode = NULL, address = NULL
-                           WHERE id = ? AND (${USER_PII.map((c) => `${c} IS NOT NULL`).join(' OR ')})`).run(id.subject_ref);
-      const after = d.prepare('SELECT * FROM users WHERE id = ?').all(id.subject_ref);
-      return { processed: Number(r.changes), before_hash: rowsHash(before), after_hash: rowsHash(after), outcome: 'anonymised' };
-    }),
-    'sqlite.orders': (id) => sqliteAsset((d) => {
-      const ids = finders['sqlite.orders'](id).strong.map((l) => l.id);
-      if (!ids.length) return { processed: 0, outcome: 'anonymised' };
-      const sel = d.prepare(`SELECT * FROM orders WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY id`);
-      const before = sel.all(...ids);
-      let n = 0;
-      for (const o of before) n += Number(d.prepare('UPDATE orders SET ship_address = NULL, ship_phone = NULL WHERE id = ? AND user_id = ?').run(o.id, id.subject_ref).changes);
-      return { processed: n, before_hash: rowsHash(before), after_hash: rowsHash(sel.all(...ids)), outcome: 'anonymised' };
-    }),
-    'sqlite.tickets': (id, ctx) => sqliteAsset((d) => {
-      const locs = finders['sqlite.tickets'](id).strong;
-      if (!locs.length) return { processed: 0, outcome: 'anonymised' };
-      const sel = d.prepare(`SELECT * FROM tickets WHERE id IN (${locs.map(() => '?').join(',')}) ORDER BY id`);
-      const before = sel.all(...locs.map((l) => l.id));
-      let n = 0;
-      for (const t of before) {
-        const msg = t.user_id === id.subject_ref ? `[redacted: erasure ${ctx.requestId.slice(0, 8)}]` : redactText(t.message, id);
-        n += Number(d.prepare('UPDATE tickets SET message = ? WHERE id = ?').run(msg, t.id).changes);
-      }
-      return { processed: n, before_hash: rowsHash(before), after_hash: rowsHash(sel.all(...locs.map((l) => l.id))), outcome: 'anonymised' };
-    }),
-    'sqlite.marketing_list': (id) => sqliteAsset((d) => {
-      const rids = finders['sqlite.marketing_list'](id).strong.map((l) => l.rowid);
-      if (!rids.length) return { processed: 0, outcome: 'erased' };
-      const ph = rids.map(() => '?').join(',');
-      const before = d.prepare(`SELECT rowid AS rid, * FROM marketing_list WHERE rowid IN (${ph})`).all(...rids);
-      const r = d.prepare(`DELETE FROM marketing_list WHERE rowid IN (${ph})`).run(...rids);
-      return { processed: Number(r.changes), before_hash: rowsHash(before), after_hash: rowsHash([]), outcome: 'erased' };
-    }),
-    'log.app': (id, ctx) => ({ outcome: 'anonymised', ...rewriteFile('logs/app.log', (text) => {
-      let changed = 0;
-      const lines = text.split('\n').map((line) => {
-        if (!line) return line;
-        const strong = refPattern(`user=${id.subject_ref}`).test(line) || strongMatchInText(line, id);
-        if (!strong) return line;
-        let out = line.replace(new RegExp(`user=${id.subject_ref}(?![A-Za-z0-9_])`, 'g'), `user=${ctx.pseudonym}`);
-        out = out.replace(/msg="[^"]*"/g, 'msg="[redacted]"');
-        out = redactText(out, id, { includeSoftValues: true });
-        out = out.replace(/ ip=\d{1,3}(\.\d{1,3}){3}/g, ' ip=[redacted]');
-        if (out !== line) changed += 1;
-        return out;
-      });
-      return { content: lines.join('\n'), changed };
-    }) }),
-    'log.access': (id, ctx) => ({ outcome: 'anonymised', ...rewriteFile('logs/access.log', (text) => {
-      let changed = 0;
-      const re = new RegExp(`/api/users/${id.subject_ref}(?![A-Za-z0-9_])`, 'g');
-      const lines = text.split('\n').map((line) => { const out = line.replace(re, `/api/users/${ctx.pseudonym}`); if (out !== line) changed += 1; return out; });
-      return { content: lines.join('\n'), changed };
-    }) }),
-    'json.analytics': (id, ctx) => {
-      let processed = 0; const before = []; const after = [];
-      for (const f of analyticsFiles()) {
-        const r = rewriteFile(f, (text) => {
-          let changed = 0;
-          const events = JSON.parse(text).map((e) => {
-            if (e.user !== id.subject_ref) return e;
-            changed += 1;
-            const out = { ...e, user: ctx.pseudonym };
-            if ('phone_hash_hint' in e) out.phone_hash_hint = null;
-            if ('city' in e) out.city = null;
-            return out;
-          });
-          return { content: jsonOut(events), changed };
-        });
-        processed += r.processed; before.push(r.before_hash); after.push(r.after_hash);
-      }
-      return { processed, before_hash: sha(before.join()), after_hash: sha(after.join()), outcome: 'anonymised' };
-    },
-    'export.orders': (id) => ({ outcome: 'anonymised', ...rewriteFile('data/exports/orders_export_2026-11.json', (text) => {
-      let changed = 0;
-      const rows = JSON.parse(text).map((r) => {
-        if (r.user_id !== id.subject_ref || (r.ship_address === null && r.ship_phone === null)) return r;
-        changed += 1;
-        return { ...r, ship_address: null, ship_phone: null };
-      });
-      return { content: jsonOut(rows), changed };
-    }) }),
-    'cache.session': (id) => ({ outcome: 'erased', ...rewriteFile('data/cache/session_cache.json', (text) => {
-      const obj = JSON.parse(text);
-      const keys = finders['cache.session'](id).strong.map((l) => l.key);
-      for (const k of keys) delete obj[k];
-      return { content: jsonOut(obj), changed: keys.length };
-    }) }),
-    'backup.users': (id) => ({ outcome: 'anonymised', ...rewriteFile('data/backups/users_backup_2026-10-31.json', (text) => {
-      let changed = 0;
-      const rows = JSON.parse(text).map((u) => {
-        if (u.id !== id.subject_ref || !USER_PII.some((c) => u[c] !== null)) return u;
-        changed += 1;
-        return { ...u, ...Object.fromEntries(USER_PII.map((c) => [c, null])) };
-      });
-      return { content: jsonOut(rows), changed };
-    }) }),
-  };
-
-  function eraseAsset(key, identity, ctx) {
-    const fn = erasers[key];
-    if (!fn) throw new Error(`no eraser for ${key}`);
-    return fn(identity, ctx);
-  }
-
-  // Business records that must survive erasure: the subject's orders without their shipping fields.
-  function businessSnapshot(ref) {
-    return withDb(true, (d) => d.prepare('SELECT id, user_id, item, amount, status, created_at FROM orders WHERE user_id = ? ORDER BY id').all(ref).map((r) => ({ ...r })));
-  }
-
-  function integrity() {
-    return withDb(true, (d) => ({
-      foreign_key_violations: d.prepare('PRAGMA foreign_key_check').all().length,
-      integrity: d.prepare('PRAGMA integrity_check').get().integrity_check,
-    }));
-  }
-
   // Maps record ids from a seed table to the subjects they belong to (read-only). Unknown ids are returned separately.
   const OWNER_SQL = { users: 'SELECT id AS rid, id AS owner FROM users', orders: 'SELECT id AS rid, user_id AS owner FROM orders', tickets: 'SELECT id AS rid, user_id AS owner FROM tickets' };
   function ownersOf(table, ids) {
@@ -324,7 +161,36 @@ export function createSeedAdapter({ rootDir, beforeReplace }) {
     return { owners, unknown };
   }
 
+  // Read-only dump of one registered asset, for the owner's Seed Data view. Paged; never writes.
+  const SQLITE_TABLES = { 'sqlite.users': 'users', 'sqlite.orders': 'orders', 'sqlite.tickets': 'tickets', 'sqlite.marketing_list': 'marketing_list' };
+  const JSON_FILES = { 'export.orders': 'data/exports/orders_export_2026-11.json', 'backup.users': 'data/backups/users_backup_2026-10-31.json' };
+  const LOG_FILES = { 'log.app': 'logs/app.log', 'log.access': 'logs/access.log' };
+  const page = (rows, offset, limit) => ({ total: rows.length, rows: rows.slice(offset, offset + limit) });
+  const columnsOf = (rows) => [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  function dump(key, { offset = 0, limit = 100 } = {}) {
+    if (SQLITE_TABLES[key]) {
+      const t = SQLITE_TABLES[key];
+      return withDb(true, (d) => {
+        const total = Number(d.prepare(`SELECT count(*) AS n FROM ${t}`).get().n); // t comes from the fixed map above
+        const rows = d.prepare(`SELECT * FROM ${t} LIMIT ? OFFSET ?`).all(limit, offset).map((r) => ({ ...r }));
+        const columns = d.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+        return { kind: 'table', columns, total, rows };
+      });
+    }
+    if (LOG_FILES[key]) {
+      const lines = readFileSync(file(LOG_FILES[key]), 'utf8').split('\n').filter(Boolean).map((line, i) => ({ line: i + 1, text: line }));
+      return { kind: 'lines', columns: ['line', 'text'], ...page(lines, offset, limit) };
+    }
+    let rows;
+    if (JSON_FILES[key]) rows = readJson(JSON_FILES[key]);
+    else if (key === 'json.analytics') rows = analyticsFiles().flatMap((f) => readJson(f).map((e) => ({ file: f.split('/').pop(), ...e })));
+    else if (key === 'cache.session') rows = Object.entries(readJson('data/cache/session_cache.json')).map(([k, v]) => ({ key: k, ...v, cart: (v.cart ?? []).join(', ') }));
+    else return null;
+    const p = page(rows, offset, limit);
+    return { kind: 'json', columns: columnsOf(p.rows), ...p };
+  }
+
   const assetExists = (location) => existsSync(file(location.split('#')[0]));
 
-  return { resolveIdentity, discover, eraseAsset, businessSnapshot, integrity, assetExists, ownersOf, keys: Object.keys(finders) };
+  return { resolveIdentity, discover, dump, assetExists, ownersOf, keys: Object.keys(finders) };
 }

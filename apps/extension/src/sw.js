@@ -2,17 +2,21 @@
 // page hostname, destination hostname, request type, counts and timestamps. It never requests headers or
 // bodies (no "extraHeaders"/"requestBody"), so cookies, tokens, passwords and form data are never seen.
 // HTTPS contents are not visible to this extension, and nothing here claims they are.
-import { observe, createAggregator, summariseTab } from './lib/collector.js';
+// The content script adds one more signal: the KINDS of personal data you submit in forms (never the values).
+import { observe, createAggregator, summariseTab, tabSafety, createFormAggregator } from './lib/collector.js';
 import { hostOf } from './lib/domains.js';
+import { DATA_KINDS } from './lib/safety.js';
 
 const FLUSH_ALARM = 'wimd-flush';
 const pending = createAggregator();
-const tabs = new Map(); // tabId -> { pageHost, hosts: { host: count } }
-let settings = { paused: false, backendUrl: '', deviceToken: '', deviceName: '', revoked: false };
+const forms = createFormAggregator();
+const tabs = new Map(); // tabId -> { pageHost, hosts: { host: count }, insecure, formKinds, formInsecure, warned }
+let settings = { paused: false, backendUrl: '', deviceToken: '', deviceName: '', revoked: false, warnings: true };
 let ready = (async () => {
-  settings = { ...settings, ...(await chrome.storage.local.get(['paused', 'backendUrl', 'deviceToken', 'deviceName', 'revoked', 'deviceId'])) };
-  const s = await chrome.storage.session.get(['pending', 'tabs']);
+  settings = { ...settings, ...(await chrome.storage.local.get(['paused', 'backendUrl', 'deviceToken', 'deviceName', 'revoked', 'deviceId', 'warnings'])) };
+  const s = await chrome.storage.session.get(['pending', 'tabs', 'forms']);
   pending.load(s.pending);
+  forms.restore(s.forms);
   for (const [id, t] of Object.entries(s.tabs ?? {})) tabs.set(Number(id), t);
 })();
 
@@ -26,7 +30,7 @@ function persistSoon() {
   if (saveTimer) return;
   saveTimer = setTimeout(async () => {
     saveTimer = null;
-    await chrome.storage.session.set({ pending: pending.toJSON(), tabs: Object.fromEntries(tabs) });
+    await chrome.storage.session.set({ pending: pending.toJSON(), tabs: Object.fromEntries(tabs), forms: forms.toJSON() });
   }, 2000);
 }
 
@@ -35,32 +39,100 @@ function onRequest(details) {
   const backendHost = settings.backendUrl ? hostOf(settings.backendUrl) : null;
   const o = observe(details, { pageUrlForTab: (id) => (tabs.get(id)?.pageHost ? `https://${tabs.get(id).pageHost}/` : null), backendHost });
   if (!o) return;
-  if (details.type === 'main_frame') tabs.set(details.tabId, { pageHost: o.pageHost, hosts: {} });
-  const t = tabs.get(details.tabId) ?? { pageHost: o.pageHost, hosts: {} };
+  if (details.type === 'main_frame') tabs.set(details.tabId, { pageHost: o.pageHost, hosts: {}, insecure: o.insecure, formKinds: [], formInsecure: false, warned: false });
+  const t = tabs.get(details.tabId) ?? { pageHost: o.pageHost, hosts: {}, formKinds: [] };
   t.hosts[o.requestHost] = (t.hosts[o.requestHost] ?? 0) + 1;
   tabs.set(details.tabId, t);
   if (settings.deviceToken && !settings.revoked) pending.add(o);
+  badgeSoon(details.tabId);
   persistSoon();
+}
+
+function safetyOf(tabId) {
+  const t = tabs.get(tabId);
+  if (!t) return null;
+  const summary = summariseTab(t.pageHost, t.hosts);
+  return { summary, safety: tabSafety(summary, t) };
+}
+
+// Toolbar badge: the tab's score, coloured by level. Throttled per tab.
+const badgeTimers = new Map();
+function badgeSoon(tabId) {
+  if (badgeTimers.has(tabId)) return;
+  badgeTimers.set(tabId, setTimeout(() => {
+    badgeTimers.delete(tabId);
+    const r = safetyOf(tabId);
+    if (!r || settings.paused) { chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {}); return; }
+    const color = r.safety.level === 'risky' ? '#b91c1c' : r.safety.level === 'caution' ? '#b45309' : '#15803d';
+    chrome.action.setBadgeText({ tabId, text: String(r.safety.score) }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
+  }, 1000));
+}
+
+// After a page finishes loading, warn once if it scores as risky (can be turned off in Settings).
+function maybeWarn(tabId) {
+  const t = tabs.get(tabId);
+  const r = safetyOf(tabId);
+  if (!t || !r || t.warned || settings.paused || settings.warnings === false || !r.safety.warn) return;
+  t.warned = true;
+  chrome.tabs.sendMessage(tabId, { cmd: 'warn', score: r.safety.score, reasons: r.safety.deductions.map((d) => d.reason) }).catch(() => {});
+}
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === 'complete') setTimeout(() => ready.then(() => maybeWarn(tabId)), 2500);
+});
+
+// A form was submitted on a page (from the content script): kinds and destination host only.
+function onForm(tabId, msg) {
+  const t = tabs.get(tabId);
+  if (!t || settings.paused) return;
+  const kinds = [...new Set((msg.kinds ?? []).filter((k) => DATA_KINDS.includes(k)))].sort();
+  const actionHost = hostOf(`https://${String(msg.actionHost ?? '')}/`) ?? t.pageHost;
+  if (!kinds.length) return;
+  t.formKinds = [...new Set([...(t.formKinds ?? []), ...kinds])];
+  if (msg.secure === false) t.formInsecure = true;
+  const summary = summariseTab(t.pageHost, t.hosts);
+  const trackers = summary.destinations.filter((d) => d.tracker).map((d) => d.site);
+  if (settings.deviceToken && !settings.revoked) forms.add({ day: new Date().toISOString().slice(0, 10), pageHost: t.pageHost, actionHost, kinds, secure: msg.secure !== false, trackers });
+  badgeSoon(tabId);
+  persistSoon();
+  const r = safetyOf(tabId);
+  if (r?.safety.warn && settings.warnings !== false) chrome.tabs.sendMessage(tabId, { cmd: 'warn', score: r.safety.score, reasons: r.safety.deductions.map((d) => d.reason) }).catch(() => {});
 }
 
 // onResponseStarted = a response came back from that destination (evidence level 1: connection observed).
 chrome.webRequest.onResponseStarted.addListener((d) => { ready.then(() => onRequest(d)); }, { urls: ['<all_urls>'] });
 chrome.tabs.onRemoved.addListener((id) => { tabs.delete(id); persistSoon(); });
 
+async function post(path, body) {
+  return fetch(new URL(path, settings.backendUrl), {
+    method: 'POST', credentials: 'omit', cache: 'no-store',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.deviceToken}` },
+    body: JSON.stringify(body),
+  });
+}
+
+async function flushForms() {
+  if (!forms.size) return 0;
+  const batch = forms.take(200);
+  try {
+    const res = await post('/api/v1/device/forms', { forms: batch });
+    if (!res.ok) { forms.restore(batch); return 0; }
+    return batch.length;
+  } catch { forms.restore(batch); return 0; }
+}
+
 async function flush() {
   await ready;
-  if (!settings.deviceToken || settings.revoked || settings.paused || !pending.size) return { sent: 0 };
+  if (!settings.deviceToken || settings.revoked || settings.paused) return { sent: 0 };
+  const sentForms = await flushForms();
+  if (!pending.size) { persistSoon(); return { sent: 0, forms: sentForms }; }
   const batch = pending.take(500);
   try {
-    const res = await fetch(new URL('/api/v1/device/connections', settings.backendUrl), {
-      method: 'POST', credentials: 'omit', cache: 'no-store',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.deviceToken}` },
-      body: JSON.stringify({ connections: batch }),
-    });
-    if (res.status === 401) { await chrome.storage.local.set({ revoked: true }); pending.clear(); return { error: 'revoked' }; }
+    const res = await post('/api/v1/device/connections', { connections: batch });
+    if (res.status === 401) { await chrome.storage.local.set({ revoked: true }); pending.clear(); forms.clear(); return { error: 'revoked' }; }
     if (!res.ok) { pending.restore(batch); return { error: `backend answered ${res.status}` }; }
     await chrome.storage.local.set({ lastUpload: new Date().toISOString() });
-    return { sent: batch.length };
+    return { sent: batch.length, forms: sentForms };
   } catch {
     pending.restore(batch);
     return { error: 'backend unreachable' };
@@ -73,15 +145,20 @@ chrome.alarms.onAlarm.addListener((a) => { if (a.name === FLUSH_ALARM) flush(); 
 // Messages from our own popup/options pages only (sender.id check), with a fixed set of commands.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || typeof msg?.cmd !== 'string') return false;
+  // The only command a content script (a sender with a tab) may send is 'form'.
+  if (sender.tab) {
+    if (msg.cmd === 'form' && Number.isInteger(sender.tab.id)) ready.then(() => onForm(sender.tab.id, msg));
+    return false;
+  }
   (async () => {
     await ready;
     if (msg.cmd === 'tabSummary' && Number.isInteger(msg.tabId)) {
-      const t = tabs.get(msg.tabId);
-      return reply(t ? summariseTab(t.pageHost, t.hosts) : null);
+      const r = safetyOf(msg.tabId);
+      return reply(r ? { ...r.summary, safety: r.safety, form_kinds: tabs.get(msg.tabId).formKinds ?? [] } : null);
     }
-    if (msg.cmd === 'status') return reply({ paused: settings.paused, enrolled: Boolean(settings.deviceToken), revoked: settings.revoked, pending: pending.size, dropped: pending.dropped, backendUrl: settings.backendUrl, deviceName: settings.deviceName, lastUpload: (await chrome.storage.local.get('lastUpload')).lastUpload ?? null });
+    if (msg.cmd === 'status') return reply({ paused: settings.paused, enrolled: Boolean(settings.deviceToken), revoked: settings.revoked, pending: pending.size + forms.size, warnings: settings.warnings !== false, dropped: pending.dropped, backendUrl: settings.backendUrl, deviceName: settings.deviceName, lastUpload: (await chrome.storage.local.get('lastUpload')).lastUpload ?? null });
     if (msg.cmd === 'flush') return reply(await flush());
-    if (msg.cmd === 'clearLocal') { pending.clear(); tabs.clear(); await chrome.storage.session.clear(); return reply({ ok: true }); }
+    if (msg.cmd === 'clearLocal') { pending.clear(); forms.clear(); tabs.clear(); await chrome.storage.session.clear(); return reply({ ok: true }); }
     return reply({ error: 'unknown command' });
   })();
   return true;

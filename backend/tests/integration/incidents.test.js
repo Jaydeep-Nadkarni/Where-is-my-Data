@@ -29,7 +29,7 @@ const incidentsBy = async (rule) => (await owner.c.get(`${base}/incidents?limit=
 before(async () => {
   env = await bootstrap();
   owner = await newUser(env.url, 'incowner');
-  tenant = (await owner.c.post(`${API}/tenants`, { name: 'Seed Shop', mode: 'enterprise' })).body;
+  tenant = owner.personalTenant;
   base = `${API}/tenants/${tenant.id}`;
   token = (await owner.c.post(`${base}/service-tokens`, { name: 'seed hook', source: 'seed_hook' })).body.token;
   seed = copySeed();
@@ -132,7 +132,7 @@ describe('false positives and edge cases', () => {
   test('events are processed once; other tenants see nothing', async () => {
     assert.equal((await detect()).processed, 0);
     const other = await newUser(env.url, 'incother');
-    const t2 = (await other.c.post(`${API}/tenants`, { name: 'Other', mode: 'enterprise' })).body;
+    const t2 = other.personalTenant;
     assert.deepEqual((await other.c.get(`${API}/tenants/${t2.id}/incidents`)).body.incidents, []);
     const any = (await incidentsBy('bulk_export'))[0];
     assert.equal((await other.c.get(`${API}/tenants/${t2.id}/incidents/${any.id}`)).status, 404);
@@ -140,18 +140,12 @@ describe('false positives and edge cases', () => {
 });
 
 describe('lifecycle and drafts', () => {
-  test('human-only lifecycle with role checks, notes and audit', async () => {
+  test('human-only lifecycle with notes and audit', async () => {
     const inc = (await incidentsBy('bulk_export')).find((i) => i.resource === 'seed:users');
-    const analyst = await newUser(env.url, 'incanalyst');
-    await owner.c.post(`${base}/members`, { email: analyst.email, role: 'analyst' });
-    const viewer = await newUser(env.url, 'incviewer');
-    await owner.c.post(`${base}/members`, { email: viewer.email, role: 'viewer' });
+    const analyst = owner; // single-user product (D51): the owner makes every decision
     const move = (who, to, note) => who.c.post(`${base}/incidents/${inc.id}/transition`, note ? { to, note } : { to });
 
-    assert.equal((await viewer.c.get(`${base}/incidents`)).status, 403);
-    assert.equal((await move(analyst, 'CONFIRMED', 'x')).status, 403);   // decision needs admin
     assert.equal((await move(analyst, 'TRIAGE')).status, 200);
-    assert.equal((await move(analyst, 'RESOLVED', 'x')).status, 403);
     assert.equal((await move(owner, 'CONFIRMED', 'skip')).status, 409);  // must investigate first
     assert.equal((await move(analyst, 'INVESTIGATING')).status, 200);
 
@@ -199,5 +193,25 @@ describe('overview', () => {
     const total = Object.values(o.incidents.by_status).reduce((a, b) => a + b, 0);
     assert.equal(total, (await owner.c.get(`${base}/incidents?limit=200`)).body.incidents.length);
     assert.ok(o.events.last_24h > 0);
+  });
+});
+
+describe('seed data view', () => {
+  test('owner can page through every storage location read-only; others cannot', async () => {
+    const before = (await import('node:fs')).readFileSync(`${seed.dir}/shop.db`);
+    for (const a of (await owner.c.get(`${base}/assets`)).body.assets) {
+      const r = await owner.c.get(`${base}/seed-data/${a.key}?limit=5`);
+      assert.equal(r.status, 200, a.key);
+      assert.ok(r.body.total > 0 && r.body.rows.length <= 5, a.key);
+    }
+    const users = (await owner.c.get(`${base}/seed-data/sqlite.users?offset=400&limit=500`)).body;
+    assert.equal(users.total, 500);
+    assert.equal(users.rows.length, 100);
+    assert.equal((await owner.c.get(`${base}/seed-data/sqlite.nope`)).status, 404);
+    assert.equal((await owner.c.get(`${base}/seed-data/..%2Fetc?limit=1`)).status, 422);
+    const other = await newUser(env.url, 'seedpeek');
+    assert.equal((await other.c.get(`${base}/seed-data/sqlite.users`)).status, 404);
+    assert.equal((await other.c.get(`${API}/tenants/${other.personalTenant.id}/seed-data/sqlite.users`)).status, 409, 'not connected');
+    assert.ok(before.equals((await import('node:fs')).readFileSync(`${seed.dir}/shop.db`)), 'shop.db unchanged');
   });
 });

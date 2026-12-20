@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { observe, createAggregator, summariseTab, MAX_KEYS } from '../src/lib/collector.js';
+import { observe, createAggregator, summariseTab, MAX_KEYS, tabSafety, createFormAggregator } from '../src/lib/collector.js';
 
 const ctx = { pageUrlForTab: (id) => (id === 7 ? 'https://www.shop.example.com/' : null), backendHost: '127.0.0.1' };
 const d = (url, extra = {}) => ({ tabId: 7, url, type: 'script', timeStamp: Date.parse('2026-12-20T10:00:00Z'), ...extra });
 
 test('observe keeps hostnames only and drops paths, queries and credentials', () => {
   const o = observe(d('https://user:secret@px.ads.example.net/collect?email=a@b.test&pw=hunter2'), ctx);
-  assert.deepEqual(Object.keys(o).sort(), ['at', 'pageHost', 'requestHost', 'type']);
+  assert.deepEqual(Object.keys(o).sort(), ['at', 'insecure', 'pageHost', 'requestHost', 'type']);
   assert.equal(o.requestHost, 'px.ads.example.net');
   assert.equal(o.pageHost, 'www.shop.example.com');
   assert.ok(!JSON.stringify(o).includes('hunter2') && !JSON.stringify(o).includes('collect'));
@@ -44,4 +44,24 @@ test('tab summary separates first/third party and known trackers', () => {
   assert.equal(s.third_party, 2);
   assert.equal(s.trackers, 1);
   assert.equal(s.destinations[0].site, 'google-analytics.com');
+});
+
+test('http main frames are flagged and lower the tab score with a stated reason', () => {
+  const o = observe(d('http://shop.example.com/', { type: 'main_frame' }), ctx);
+  assert.equal(o.insecure, true);
+  const s = summariseTab('shop.example.com', { 'shop.example.com': 3, 'static.hotjar.com': 2, 'www.google-analytics.com': 1 });
+  const r = tabSafety(s, { insecure: true, formKinds: ['email'] });
+  assert.ok(r.score < 50 && r.warn);
+  assert.ok(r.deductions.some((x) => /HTTPS/.test(x.reason)));
+  assert.ok(r.deductions.some((x) => /Hotjar/.test(x.reason)));
+});
+
+test('form records hold kinds and hosts only, aggregated per day', () => {
+  const f = createFormAggregator();
+  f.add({ day: '2026-12-20', pageHost: 'shop.example.com', actionHost: 'shop.example.com', kinds: ['email', 'phone'], secure: true, trackers: ['hotjar.com'] });
+  f.add({ day: '2026-12-20', pageHost: 'shop.example.com', actionHost: 'shop.example.com', kinds: ['email', 'phone'], secure: true, trackers: ['google-analytics.com'] });
+  const [r] = f.take();
+  assert.equal(r.count, 2);
+  assert.deepEqual(r.trackers_present.sort(), ['google-analytics.com', 'hotjar.com']);
+  assert.deepEqual(Object.keys(r).sort(), ['action_host', 'count', 'day', 'first_seen', 'kinds', 'last_seen', 'page_host', 'secure', 'trackers_present']);
 });

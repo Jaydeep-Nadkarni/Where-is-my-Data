@@ -22,7 +22,7 @@ function Summary() {
   const { base } = useSession();
   const nav = useNavigate();
   const [days, setDays] = useState(7);
-  const s = useAsync(() => api.get(`${base}/websites?days=${days}`), [base, days]);
+  const s = useAsync(() => api.get(`${base}/websites?days=${days}`), [base, days], ['websites']);
   if (s.loading && !s.data) return <Loading />;
   const d = s.data;
   return (
@@ -63,7 +63,7 @@ function Site() {
   const { site } = useParams();
   const { base } = useSession();
   const nav = useNavigate();
-  const s = useAsync(() => api.get(`${base}/websites/${encodeURIComponent(site)}?days=30`), [base, site]);
+  const s = useAsync(() => api.get(`${base}/websites/${encodeURIComponent(site)}?days=30`), [base, site], ['websites']);
   return (
     <Page title={site} subtitle="Destinations contacted while you were on this site (last 30 days)." actions={<Button variant="secondary" icon={ArrowLeft} onClick={() => nav('..')}>Back</Button>}>
       <ErrorBox error={s.error} />

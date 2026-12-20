@@ -96,7 +96,18 @@ export function createLineageService({ pool, audit, getSeedDir }) {
     return { subject_ref: subjectRef, identifiers_used: identifierTypes(identity), ...summary, assets: found };
   }
 
-  return { registerSeed, listAssets, lineage, discover, adapter, integrationFor, assetsByKey };
+  // Owner-only read of the seed app's stored data, page by page. Audited (counts only).
+  async function dump(ctx, key, { offset, limit }) {
+    const tenantId = ctx.tenant.id;
+    await withTenant(pool, tenantId, async (c) => { if (!(await integrationFor(c, tenantId))) throw seedNotRegistered(); });
+    const out = adapter().dump(key, { offset, limit });
+    if (!out) throw notFound('Unknown storage location');
+    await withTenant(pool, tenantId, (c) => audit.append(c, { tenantId, actor: { type: 'user', id: ctx.user.id }, action: 'seed_data.viewed',
+      target: { type: 'data_asset', id: key }, details: { offset, rows: out.rows.length } }));
+    return { key, offset, limit, ...out };
+  }
+
+  return { registerSeed, listAssets, dump, lineage, discover, adapter, integrationFor, assetsByKey };
 }
 
 export function summarise(found) {

@@ -17,6 +17,3 @@ export async function getOrCreateSubject(client, tenantId, externalRef) {
   return findSubject(client, tenantId, externalRef);
 }
 
-export async function setLegalHold(client, tenantId, subjectId, hold, reason) {
-  await client.query('UPDATE data_subjects SET legal_hold = $3, legal_hold_reason = $4 WHERE tenant_id = $1 AND id = $2', [tenantId, subjectId, hold, hold ? reason : null]);
-}

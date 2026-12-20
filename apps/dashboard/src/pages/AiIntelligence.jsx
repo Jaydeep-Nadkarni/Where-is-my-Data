@@ -8,14 +8,14 @@ import { Badge, Button, Card, ErrorBox, Loading, Page, Table, fmtDate } from '..
 export default function AiIntelligence() {
   const { base, tenant } = useSession();
   const status = useAsync(() => api.get(`${base}/ai/status`), [base]);
-  const latest = useAsync(() => (tenant.mode === 'enterprise' ? api.get(`${base}/anomaly`) : Promise.resolve({ run: null })), [base, tenant.mode]);
+  const latest = useAsync(() => (api.get(`${base}/anomaly`)), [base], ['anomaly']);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const run = async () => { setError(null); setBusy(true); try { await api.post(`${base}/anomaly/run`, { days: 30 }); await latest.reload(); } catch (e) { setError(e); } finally { setBusy(false); } };
   const r = latest.data?.run;
   return (
     <Page title="AI Intelligence" subtitle="What the models do here, and what they are not allowed to decide."
-      actions={tenant.mode === 'enterprise' && ['analyst', 'admin', 'owner'].includes(tenant.role) && <Button icon={Brain} disabled={busy} onClick={run}>{busy ? 'Scoring…' : 'Rank unusual activity'}</Button>}>
+      actions={<Button icon={Brain} disabled={busy} onClick={run}>{busy ? 'Scoring…' : 'Rank unusual activity'}</Button>}>
       <ErrorBox error={error ?? status.error ?? latest.error} />
       <Card title="Models in use">
         {status.data && <div className="space-y-1 text-sm text-zinc-300">
@@ -23,10 +23,10 @@ export default function AiIntelligence() {
           <div>Policy reading: rules ({status.data.policy_method}). On a small hand-written test set of 40 sentences it found the right topic with precision 1.0 and recall 0.76. That set was written by the same team, so real-world results will be lower.</div>
           <div>Unusual activity: {status.data.anomaly_model}, unsupervised, with no labelled data, so it has no accuracy figure. It only ranks activity for a person to review.</div>
           <div>Large language model: {status.data.llm ? 'on' : 'not used'}.</div>
-          <div className="text-xs text-zinc-500">Consent checks, erasure, affected-person counts, access control and audit integrity are deterministic code. No model can change them.</div>
+          <div className="text-xs text-zinc-500">Affected-person counts, access control and audit integrity are deterministic code. No model can change them.</div>
         </div>}
       </Card>
-      {tenant.mode === 'enterprise' && (
+      {true && (
         <Card title="Unusual activity ranking" right={r && <span className="text-xs text-zinc-500">{fmtDate(r.created_at)} · last {r.window_days} days · {r.rows} actor-days</span>}>
           {latest.loading && !latest.data ? <Loading /> : !r ? <p className="text-sm text-zinc-500">Not run yet.</p>
             : r.status !== 'ok' ? <p className="text-sm text-zinc-400">Not enough activity to score ({r.rows} actor-days; needs at least {r.min_rows}).</p> : (

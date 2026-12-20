@@ -15,7 +15,7 @@ const label = (c) => c.replace(/_/g, ' ');
 function List() {
   const { base } = useSession();
   const nav = useNavigate();
-  const list = useAsync(() => api.get(`${base}/policies`), [base]);
+  const list = useAsync(() => api.get(`${base}/policies`), [base], ['policies']);
   const [url, setUrl] = useState('');
   const [state, setState] = useState({});
   const run = async (e) => {

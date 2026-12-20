@@ -1,6 +1,6 @@
 @echo off
-rem Starts Where is my Data? for local development: Postgres + Redis (Docker), migrations, backend, dashboard.
-rem Each server opens in its own window; close those windows to stop them. Does not touch seed_app data.
+rem Starts Where is my Data? for local development: Postgres + Redis (Docker), migrations, ML engine, backend, seed app (live reporting), dashboard.
+rem Each server opens in its own window; close those windows to stop them. The seed app only reads its data; nothing here changes it.
 setlocal
 cd /d "%~dp0"
 
@@ -34,6 +34,18 @@ start "WIMD ml-engine" /d "%~dp0ml-engine" cmd /k python -m uvicorn wimd_ml.app:
 
 echo Starting backend on http://127.0.0.1:4000 ...
 start "WIMD backend" cmd /k "npm run dev:backend"
+
+echo Starting the seed app with live reporting on http://localhost:8000 ...
+set WIMD_SERVICE_TOKEN=
+for /f "tokens=1,* delims==" %%a in ('findstr /b "WIMD_SERVICE_TOKEN=" .env 2^>nul') do set "WIMD_SERVICE_TOKEN=%%b"
+if "%WIMD_SERVICE_TOKEN%"=="" (
+  echo No seed hook token in .env. Run: node backend\scripts\link-seed.js your@email  then start again.
+  echo The seed app still starts, but it will not report to the dashboard.
+)
+set WIMD_ENABLED=1
+set WIMD_BACKEND_URL=http://127.0.0.1:4000
+start "WIMD seed app" /d "%~dp0seed_app" cmd /k python app.py
+set WIMD_SERVICE_TOKEN=
 
 echo Starting dashboard on http://localhost:%WIMD_DASHBOARD_PORT% ...
 start "WIMD dashboard" cmd /k "npm run dev:dashboard"

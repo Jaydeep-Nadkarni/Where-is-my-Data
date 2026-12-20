@@ -3,9 +3,6 @@
 Disabled unless WIMD_ENABLED=1, in which case the seed app behaves exactly as originally shipped.
 
 When enabled:
-  check_consent()  asks the Where is my Data? backend whether an operation is allowed. It FAILS CLOSED:
-                   any error, timeout, missing token or unexpected reply means "not allowed".
-                   No caching, so a withdrawal applies to the very next request.
   emit()           reports an access/export/marketing event. It never blocks or breaks the request: events are
                    sent on a background thread and kept in a local spool file if the backend is unreachable.
 
@@ -32,20 +29,6 @@ def _post(path, body, method="POST"):
         return resp.status, json.loads(resp.read() or b"null")
 
 
-def check_consent(subject_ref, purpose, fields, operation=None):
-    """Returns (allowed: bool, reason: str). Fail closed."""
-    if not ENABLED:
-        return True, "hook_disabled"
-    if not TOKEN:
-        return False, "hook_misconfigured"
-    try:
-        status, body = _post("/internal/consent/check",
-                             {"subject_ref": subject_ref, "purpose": purpose, "fields": fields, "operation": operation})
-        if status == 200 and isinstance(body, dict) and body.get("allowed") is True:
-            return True, body.get("reason", "allowed")
-        return False, (body or {}).get("reason", "denied") if isinstance(body, dict) else "denied"
-    except Exception:  # network error, HTTP error, bad JSON: deny
-        return False, "consent_service_unreachable"
 
 
 def _envelope(event_type, payload, actor_id):
