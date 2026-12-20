@@ -27,6 +27,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Personal breach check: password (k-anonymity) | Done | real Pwned Passwords API |
 | Personal breach check: email (HIBP) | Built, off | needs paid `HIBP_API_KEY`; tested against a stand-in only |
 | Desktop app (Electron) + Windows connection agent | Done | real run on the dev PC, revocation checked |
+| Desktop Windows installer: `npm run dist -w @wimd/desktop` → `apps/desktop/dist/Where is my Data Setup 0.1.0.exe` (unsigned, per-user install, D58) | Done | built; packaged app started and opened its window; installer itself not run by me |
 | ML engine: policy reader, observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
 | Policy reader uses Groq (openai/gpt-oss-120b, strict JSON schema) when `LLM_API_KEY` is set, keyword rules as fallback (D57) | Done | 40-sentence set: recall 0.85 vs 0.76 rules, precision 1.0 both; live mozilla.org policy found 8 of 9 topics vs 6 with rules (about 21 s); injection sentences got no labels |
 | Live dashboard updates (Socket.IO, topic-only messages) | Done | integration tests (3) |
@@ -52,7 +53,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 - Tracker list is small and hand-curated; unlisted domains are "unclassified", not safe.
 - Extension sees destinations only, not what was sent; HTTPS contents are never visible.
-- Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed), no installer.
+- Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed). Installer is unsigned, so Windows SmartScreen warns; default Electron icon.
 - Anomaly ranking has no labelled data, so no accuracy figure; needs at least 8 actor-days.
 - Safety score is a heuristic (safety-v1), not a security audit. Form check sees kinds, not whether a tracker actually received them (shown as inferred).
 - After updating the extension, it must be reloaded in chrome://extensions.
@@ -63,12 +64,13 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## How to run
 
-`start.bat` (Docker, ML engine on 8100, seed app on 8000 with live reporting, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`.
+`start.bat` (Docker, ML engine on 8100, seed app on 8000 with live reporting, migrations, ML engine, backend, dashboard on http://localhost:5300). Extension: load `apps/extension/src` unpacked. Desktop: `npm start -w @wimd/desktop`, or build the installer with `npm run dist -w @wimd/desktop`.
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Windows installer for the desktop app (D58) |
 | 2026-12-20 | Policy reader uses Groq LLM with rules fallback (D57) |
 | 2026-12-20 | Per-customer data trace in Data Lineage (D56) |
 | 2026-12-20 | Customer user panel with deletion requests and simulated breach emails (D55, migration 0012); DPDPA map moved into Overview |

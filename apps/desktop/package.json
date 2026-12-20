@@ -8,9 +8,48 @@
   "scripts": {
     "start": "electron .",
     "agent:once": "node agent/cli.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\"",
+    "dist": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Where is my Data? team",
+  "build": {
+    "appId": "app.wimd.desktop",
+    "productName": "Where is my Data",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**/*",
+      "agent/**/*",
+      "package.json",
+      "!**/*.test.js",
+      "!test/**",
+      "!**/.env*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Where is my Data"
+    },
+    "electronVersion": "45.8.2"
   }
 }
