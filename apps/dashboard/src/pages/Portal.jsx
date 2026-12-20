@@ -75,7 +75,7 @@ function SignIn({ onDone }) {
         )}
         <ErrorBox error={state.error} />
       </Card>
-      <p className="text-center text-xs text-zinc-600">Running the shop? <Link to="/" className="text-sky-400">Open the admin panel</Link></p>
+      <p className="text-center text-xs text-zinc-600">Running the shop? <Link to="/" className="text-brand-400">Open the admin panel</Link></p>
     </div>
   );
 }
@@ -156,7 +156,7 @@ function InboxView({ me, reload }) {
         {me.messages.map((m) => (
           <li key={m.id} className="py-2">
             <button onClick={() => read(m)} className="flex w-full items-start gap-3 text-left">
-              {m.read_at ? <MailOpen size={16} className="mt-0.5 text-zinc-600" /> : <Mail size={16} className={`mt-0.5 ${m.kind === 'breach_notice' ? 'text-red-400' : 'text-sky-400'}`} />}
+              {m.read_at ? <MailOpen size={16} className="mt-0.5 text-zinc-600" /> : <Mail size={16} className={`mt-0.5 ${m.kind === 'breach_notice' ? 'text-red-400' : 'text-brand-400'}`} />}
               <span className="flex-1"><span className={`block text-sm ${m.read_at ? 'text-zinc-400' : 'font-medium text-zinc-100'}`}>{m.subject_line}</span><span className="text-xs text-zinc-500">From Seed Shop · {fmt(m.created_at)}</span></span>
               {m.kind === 'breach_notice' && <Badge tone="red">incident</Badge>}
             </button>

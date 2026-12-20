@@ -7,19 +7,27 @@ async function refresh() {
   $('link').hidden = s.linked; $('unlink').hidden = !s.linked;
   $('pause').textContent = s.paused ? 'Resume monitoring' : 'Pause monitoring'; $('pause').hidden = !s.linked;
   $('sync').hidden = !s.linked;
+  const pill = $('pill'); pill.className = `pill ${!s.linked || s.revoked ? 'off' : s.paused ? 'paused' : 'on'}`;
+  $('pilltext').textContent = !s.linked ? 'Not linked' : s.revoked ? 'Revoked' : s.paused ? 'Paused' : 'Monitoring';
   $('state').textContent = !s.linked ? 'Not linked. Nothing is being monitored.' : s.revoked ? 'This computer was revoked in the dashboard. Monitoring stopped.'
-    : `${s.paused ? 'Paused' : 'Monitoring'} · linked as "${s.deviceName}" to ${s.backendUrl} · ${s.pending} rows waiting${s.lastUpload ? ' · last sync ' + new Date(s.lastUpload).toLocaleTimeString() : ''}${s.lastError ? ' · ' + s.lastError : ''}`;
+    : `Linked as "${s.deviceName}" to ${s.backendUrl} · ${s.pending} rows waiting${s.lastUpload ? ' · last sync ' + new Date(s.lastUpload).toLocaleTimeString() : ''}${s.lastError ? ' · ' + s.lastError : ''}`;
   const snap = s.monitoring ? await window.wimd.snapshot() : [];
   const byProc = new Map();
   for (const c of snap) { const p = byProc.get(c.process) ?? []; p.push(c); byProc.set(c.process, p); }
   const trackers = snap.filter((c) => c.remote_host && classifyHost(c.remote_host));
   $('n-conn').textContent = snap.length; $('n-proc').textContent = byProc.size; $('n-track').textContent = trackers.length;
-  $('rows').replaceChildren(...(snap.length ? [...byProc].sort((a, b) => b[1].length - a[1].length).map(([proc, list]) => el('tr', {},
-    el('td', { style: 'padding:6px 0;vertical-align:top;width:30%' }, el('b', { textContent: proc }), el('div', { className: 'muted small', textContent: `${list.length} connection(s)` })),
-    el('td', { style: 'padding:6px 0' }, ...list.slice(0, 8).map((c) => { const t = c.remote_host && classifyHost(c.remote_host); return el('div', { className: 'small' },
-      `${c.remote_host ?? c.remote_ip}:${c.remote_port} `, ...(c.scope === 'private' ? [el('span', { className: 'badge', textContent: 'local network' })] : []),
-      ...(t ? [el('span', { className: 'badge tracker', textContent: `${t.category.replace('_', ' ')} · ${t.entity}` })] : [])); })),
-  )) : [el('tr', {}, el('td', { className: 'muted', textContent: s.monitoring ? 'No outside connections right now.' : 'Monitoring is off.' }))]));
+  $('rows').replaceChildren(...(snap.length ? [...byProc].sort((a, b) => b[1].length - a[1].length).map(([proc, list]) => {
+    const hits = list.filter((c) => c.remote_host && classifyHost(c.remote_host)).length;
+    return el('div', { className: 'proc' },
+      el('div', { className: 'pname' }, el('span', { className: `avatar${hits ? ' warn' : ''}`, textContent: proc.slice(0, 1) }),
+        el('div', { className: 'pinfo' }, el('b', { textContent: proc, title: proc }), el('span', { className: 'muted small', textContent: `${list.length} connection${list.length === 1 ? '' : 's'}${hits ? ` · ${hits} to trackers` : ''}` }))),
+      el('div', { className: 'conns' }, ...list.slice(0, 8).map((c) => {
+        const t = c.remote_host && classifyHost(c.remote_host);
+        return el('span', { className: `conn${t ? ' trk' : ''}` }, el('span', { textContent: c.remote_host ?? c.remote_ip }), el('code', { textContent: `:${c.remote_port}` }),
+          ...(c.scope === 'private' ? [el('span', { className: 'badge', textContent: 'local network' })] : []),
+          ...(t ? [el('span', { className: 'badge tracker', textContent: `${t.category.replace('_', ' ')} · ${t.entity}` })] : []));
+      }), ...(list.length > 8 ? [el('span', { className: 'more', textContent: `+${list.length - 8} more` })] : [])));
+  }) : [el('div', { className: 'empty', textContent: s.monitoring ? 'No outside connections right now.' : s.linked ? 'Monitoring is paused.' : 'Link this computer to start monitoring.' })]));
 }
 
 $('link').addEventListener('submit', async (e) => {

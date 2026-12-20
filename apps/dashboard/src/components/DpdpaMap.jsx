@@ -79,7 +79,7 @@ export default function DpdpaMap() {
 
       <div className="grid grid-cols-3 gap-3">
         {Object.entries(STATUS).filter(([k]) => count(k) > 0).map(([k, s]) => (
-          <div key={k} className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-4">
+          <div key={k} className="surface rounded-xl p-4">
             <div className="flex items-center justify-between text-xs uppercase tracking-wide text-zinc-500">{s.label}<s.Icon size={16} /></div>
             <div className="mt-2 text-2xl font-semibold tabular-nums text-zinc-50">{count(k)}</div>
             <div className="mt-1 text-xs text-zinc-500">of {all.length} duties</div>
@@ -97,7 +97,7 @@ export default function DpdpaMap() {
                 <li key={r.section + r.what} className="grid gap-2 py-3 md:grid-cols-[6rem_1fr_1.3fr_7rem] md:gap-4">
                   <span className="text-xs font-medium text-zinc-500">{r.section}</span>
                   <span className="text-sm text-zinc-200">{r.what}</span>
-                  <span className="text-sm text-zinc-400">{r.how}{r.to && <> <Link to={r.to} className="whitespace-nowrap text-sky-400 hover:underline">{r.link} →</Link></>}</span>
+                  <span className="text-sm text-zinc-400">{r.how}{r.to && <> <Link to={r.to} className="whitespace-nowrap text-brand-400 hover:underline">{r.link} →</Link></>}</span>
                   <span><Badge tone={s.tone}><s.Icon size={12} />{s.label}</Badge></span>
                 </li>
               );

@@ -23,6 +23,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Data Lineage → Seed customers: pick any of the 500 customers and see a graph of where their data is stored, how it was copied between places, and which staff read or exported it (D56) | Done | integration tests; build passes; not yet viewed in the browser on your account |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
 | Dashboard (all 12 sections) | Done | clicked through against the live backend |
+| New visual design for website and desktop app (D59): ink palette, brand blue, Inter font, grouped sidebar, new sign-in and Overview home, desktop header/status/program cards, app icon | Done | checked in the browser (Overview, Websites, AI); desktop page rendered with stub data; packaged exe opens with the new icon |
 | Browser extension (MV3): connections, trackers, pause, linking, policy link finder | Done | real headless Chrome on a local fake site |
 | Personal breach check: password (k-anonymity) | Done | real Pwned Passwords API |
 | Personal breach check: email (HIBP) | Built, off | needs paid `HIBP_API_KEY`; tested against a stand-in only |
@@ -53,7 +54,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 - Tracker list is small and hand-curated; unlisted domains are "unclassified", not safe.
 - Extension sees destinations only, not what was sent; HTTPS contents are never visible.
-- Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed). Installer is unsigned, so Windows SmartScreen warns; default Electron icon.
+- Desktop agent: Windows only, no traffic volume, samples every 5 s (short connections can be missed). Installer is unsigned, so Windows SmartScreen warns.
 - Anomaly ranking has no labelled data, so no accuracy figure; needs at least 8 actor-days.
 - Safety score is a heuristic (safety-v1), not a security audit. Form check sees kinds, not whether a tracker actually received them (shown as inferred).
 - After updating the extension, it must be reloaded in chrome://extensions.
@@ -70,6 +71,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | New visual design for the website and desktop app; app icon (D59) |
 | 2026-12-20 | Windows installer for the desktop app (D58) |
 | 2026-12-20 | Policy reader uses Groq LLM with rules fallback (D57) |
 | 2026-12-20 | Per-customer data trace in Data Lineage (D56) |

@@ -179,7 +179,7 @@ function CustomerRequests({ base }) {
   }
   return (
     <Card title={<span className="flex items-center gap-2"><Inbox size={15} className="text-zinc-500" />Requests from customers</span>}
-      right={<span className="text-xs text-zinc-500">{pending} waiting · customers ask from the <a href="/portal" target="_blank" rel="noopener" className="text-sky-400 hover:underline">user panel</a></span>}>
+      right={<span className="text-xs text-zinc-500">{pending} waiting · customers ask from the <a href="/portal" target="_blank" rel="noopener" className="text-brand-400 hover:underline">user panel</a></span>}>
       {!list.length ? <Empty>No customer has asked for anything yet.</Empty> : (
         <ul className="divide-y divide-zinc-800">
           {list.map((r) => (

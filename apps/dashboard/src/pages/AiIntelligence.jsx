@@ -27,7 +27,7 @@ const NoData = ({ children }) => <div className="flex h-48 items-center justify-
 
 function ModelTile({ icon: Icon, name, state, tone, detail }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-4">
+    <div className="surface rounded-xl p-4">
       <div className="flex items-center justify-between"><Icon size={18} className="text-zinc-400" /><Badge tone={tone}>{state}</Badge></div>
       <div className="mt-3 text-sm font-medium text-zinc-100">{name}</div>
       <div className="mt-1 text-xs leading-relaxed text-zinc-500">{detail}</div>
