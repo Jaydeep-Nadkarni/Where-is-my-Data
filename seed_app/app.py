@@ -1,7 +1,7 @@
 """Deliberately simple seed app (standard library only). Run: python3 app.py  ->  http://localhost:8000
 It has NO consent checks and NO erasure logic. That is your job."""
 import sqlite3, json, os, time
-import wimd_hook  # Where is my Data? hook: consent checks + access telemetry. No-op unless WIMD_ENABLED=1.
+import wimd_hook  # Where is my Data? hook: access telemetry only. No-op unless WIMD_ENABLED=1.
 from http.server import BaseHTTPRequestHandler, HTTPServer
 HERE=os.path.dirname(os.path.abspath(__file__)); DB=os.path.join(HERE,"shop.db")
 def q(sql,a=()):
@@ -25,8 +25,6 @@ class H(BaseHTTPRequestHandler):
         if p[:3]==["api","marketing","send"] and len(p)==4:   # the action consent must be able to block
             r=q("SELECT * FROM users WHERE id=?",(p[3],))
             if not r: return self.out(404,{})
-            ok,why=wimd_hook.check_consent(p[3],"marketing",["phone","name"],"marketing_sms_send")
-            if not ok: wimd_hook.emit("seed.marketing_blocked",{"subject_ref":p[3],"reason":why}); return self.out(403,{"error":"consent_required","purpose":"marketing","reason":why})
             log("app.log","INFO marketing_sms_sent user=%s name=%s phone=%s"%(p[3],r[0]["name"],r[0]["phone"])); wimd_hook.emit("seed.marketing_sent",{"subject_ref":p[3]}); return self.out(200,{"sent_to":r[0]["phone"],"message":"Festive offer for you!"})
         self.out(404,{"error":"not found"})
     def log_message(self,*a): pass

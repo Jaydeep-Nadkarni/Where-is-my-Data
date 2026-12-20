@@ -17,12 +17,8 @@ import { createTenantsService } from './modules/tenants/tenants.service.js';
 import { tenantsRoutes } from './modules/tenants/tenants.routes.js';
 import { createServiceTokenService, serviceTokenRoutes } from './modules/service-tokens/serviceTokens.js';
 import { createEventsService, eventsRoutes } from './modules/events/events.js';
-import { createConsentService } from './modules/consent/consent.service.js';
-import { consentRoutes } from './modules/consent/consent.routes.js';
 import { createLineageService } from './modules/lineage/lineage.service.js';
-import { createErasureService } from './modules/erasure/erasure.service.js';
-import { createRetentionService } from './modules/retention/retention.service.js';
-import { governanceRoutes } from './modules/erasure/governance.routes.js';
+import { lineageRoutes } from './modules/lineage/lineage.routes.js';
 import { createIncidentsService } from './modules/incidents/incidents.service.js';
 import { incidentsRoutes } from './modules/incidents/incidents.routes.js';
 import { createOverviewService, overviewRoutes } from './modules/analytics/overview.js';
@@ -70,13 +66,10 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     const serviceTokens = createServiceTokenService({ pool, audit });
     const eventsService = createEventsService({ pool });
     const rateLimiter = createRateLimiter(redis);
-    const consentService = createConsentService({ pool, audit });
     // Read at call time: tests point app.locals.seedAppDir at a scratch copy of the seed app.
     const getSeedDir = () => app.locals.seedAppDir ?? config.seedAppDir ?? null;
     const lineage = createLineageService({ pool, audit, getSeedDir });
-    const erasure = createErasureService({ pool, audit, signer, lineage });
     const incidents = createIncidentsService({ pool, audit, lineage, logger });
-    const retention = createRetentionService({ pool, audit, erasure, lineage, allowSimulatedTime: config.env !== 'production' });
 
     app.use(API_PREFIX, loadSession(authService), requireCsrf());
     app.use(API_PREFIX, authRoutes({ authService, tenantsService, rateLimiter, cookieSecure: config.cookieSecure, rateLimits }));
@@ -84,8 +77,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, auditRoutes({ pool, auditService: audit, tenantsService }));
     app.use(API_PREFIX, serviceTokenRoutes({ serviceTokens, tenantsService }));
     app.use(API_PREFIX, eventsRoutes({ eventsService, serviceTokens, tenantsService }));
-    app.use(API_PREFIX, consentRoutes({ pool, consentService, auditService: audit, tenantsService, serviceTokens }));
-    app.use(API_PREFIX, governanceRoutes({ tenantsService, lineage, erasure, retention }));
+    app.use(API_PREFIX, lineageRoutes({ tenantsService, lineage }));
     app.use(API_PREFIX, incidentsRoutes({ tenantsService, incidents }));
     app.use(API_PREFIX, overviewRoutes({ tenantsService, overviewService: createOverviewService({ pool }) }));
     const devices = createDevicesService({ pool, audit });
@@ -96,7 +88,7 @@ export function createApp({ config, pool, redis, logger, signer, passwordParams,
     app.use(API_PREFIX, networkRoutes({ tenantsService, network: createNetworkService({ pool }) }));
     const ai = createAiService({ pool, audit, mlUrl: config.mlEngineUrl, mlToken: config.mlEngineToken, ...(mlFetch ? { fetchImpl: mlFetch } : {}) });
     app.use(API_PREFIX, aiRoutes({ tenantsService, ai, rateLimiter }));
-    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, consentService, lineage, erasure, retention, incidents, devices };
+    app.locals.services = { audit, tenantsService, authService, serviceTokens, eventsService, lineage, incidents, devices };
   }
   if (mountExtraRoutes) mountExtraRoutes(app); // test-only hook; routes still pass through all middleware
 

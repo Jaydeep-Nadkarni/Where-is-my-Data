@@ -1,15 +1,13 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, User, Globe, FileText, ShieldCheck, Network, Eraser, Activity, Siren, Brain, Monitor, Settings, LogOut, Database,
+  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database,
 } from 'lucide-react';
 import { api } from './api.js';
 import { Loading, Select } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Overview from './pages/Overview.jsx';
-import Consent from './pages/Consent.jsx';
 import Lineage from './pages/Lineage.jsx';
-import Erasure from './pages/Erasure.jsx';
 import Incidents from './pages/Incidents.jsx';
 import SettingsPage from './pages/Settings.jsx';
 import NotBuilt from './pages/NotBuilt.jsx';
@@ -29,9 +27,7 @@ const NAV = [
   { to: '/personal', label: 'Personal Privacy', icon: User },
   { to: '/websites', label: 'Websites and Trackers', icon: Globe },
   { to: '/policies', label: 'Privacy Policies', icon: FileText },
-  { to: '/consent', label: 'Consent Management', icon: ShieldCheck, enterprise: true },
   { to: '/lineage', label: 'Data Lineage', icon: Network, enterprise: true },
-  { to: '/erasure', label: 'Erasure Management', icon: Eraser, enterprise: true },
   { to: '/security', label: 'Security Monitoring', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: Siren, enterprise: true },
   { to: '/ai', label: 'AI Intelligence', icon: Brain },
@@ -82,7 +78,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Overview />} />
             {NAV.filter((n) => n.enterprise).map((n) => (
-              <Route key={n.to} path={`${n.to}/*`} element={tenant.mode === 'enterprise' ? { '/consent': <Consent />, '/lineage': <Lineage />, '/erasure': <Erasure />, '/incidents': <Incidents /> }[n.to] : <NotBuilt title={n.label} reason="This area is for enterprise workspaces. Switch workspace in the sidebar." />} />
+              <Route key={n.to} path={`${n.to}/*`} element={tenant.mode === 'enterprise' ? { '/lineage': <Lineage />, '/incidents': <Incidents /> }[n.to] : <NotBuilt title={n.label} reason="This area is for enterprise workspaces. Switch workspace in the sidebar." />} />
             ))}
             {NAV.filter((n) => n.phase).map((n) => <Route key={n.to} path={n.to} element={<NotBuilt title={n.label} reason={`Not built yet: arrives in ${n.phase}. No sample data is shown here on purpose.`} />} />)}
             <Route path="/personal" element={<Personal />} />

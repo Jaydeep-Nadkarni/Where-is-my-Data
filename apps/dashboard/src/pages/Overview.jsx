@@ -1,5 +1,5 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Database, Eraser, ShieldCheck, Siren, Activity, Users } from 'lucide-react';
+import { Database, Siren, Activity, Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
 import { useAsync } from '../useAsync.js';
@@ -15,12 +15,9 @@ export default function Overview() {
   const openIncidents = sum(o.incidents.open_by_severity);
   return (
     <Page title="Overview" subtitle={`${tenant.name} · ${tenant.mode} workspace · live counts from the governance database (${new Date(o.generated_at).toLocaleTimeString()})`}>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Stat label="Storage locations" value={o.assets.total} hint={o.integration.registered ? 'seed app registered' : 'no integration registered'} icon={Database} />
-        <Stat label="Data subjects" value={o.subjects.known} hint={`${o.subjects.erased} erased · ${o.subjects.on_hold} on hold`} icon={Users} />
-        <Stat label="Consents granted" value={o.consent.fields.granted ?? 0} hint={`${o.consent.fields.withdrawn ?? 0} withdrawn · ${o.consent.purposes} purposes`} icon={ShieldCheck} tone="green" />
-        <Stat label="Blocked operations (24 h)" value={o.consent.decisions_24h.denied ?? 0} hint={`${o.consent.decisions_24h.allowed ?? 0} allowed`} icon={ShieldCheck} tone="amber" />
-        <Stat label="Erasure requests" value={sum(o.erasure)} hint={`${o.erasure.completed ?? 0} completed`} icon={Eraser} />
+        <Stat label="Data subjects" value={o.subjects.known} hint="people seen in seed app events" icon={Users} />
         <Stat label="Open incidents" value={openIncidents} hint={`${o.incidents.open_by_severity.high ?? 0} high severity`} icon={Siren} tone={openIncidents ? 'red' : 'zinc'} />
       </div>
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
@@ -41,7 +38,7 @@ export default function Overview() {
         </Card>
         <Card title="Status breakdown">
           <dl className="space-y-3 text-sm">
-            {[['Incidents', o.incidents.by_status], ['Erasure', o.erasure], ['Retention', o.retention]].map(([label, m]) => (
+            {[['Incidents', o.incidents.by_status]].map(([label, m]) => (
               <div key={label}>
                 <dt className="mb-1 text-xs text-zinc-500">{label}</dt>
                 <dd className="flex flex-wrap gap-1">{Object.keys(m).length ? Object.entries(m).map(([k, n]) => <Badge key={k} tone={statusTone(k)}>{k} · {n}</Badge>) : <span className="text-zinc-600">none</span>}</dd>

@@ -11,13 +11,8 @@ export const PERMISSIONS = Object.freeze({
   'members.manage': 'admin',
   'service_tokens.manage': 'admin',
   'audit.checkpoint': 'admin',
-  'consent.read': 'analyst',
-  'consent.manage': 'admin',
   'lineage.read': 'analyst',
   'lineage.manage': 'admin',
-  'erasure.read': 'analyst',
-  'erasure.manage': 'admin',
-  'retention.manage': 'admin',
   'incidents.read': 'analyst',
   'incidents.triage': 'analyst',   // DETECTED → TRIAGE → INVESTIGATING
   'incidents.decide': 'admin',     // CONFIRMED / FALSE_POSITIVE / CONTAINMENT / RESOLVED

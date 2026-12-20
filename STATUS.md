@@ -10,8 +10,8 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Area | State | How it was checked |
 | --- | --- | --- |
 | Backend foundation (auth, workspaces, roles, row-level isolation, tamper-evident audit log) | Done | integration tests |
-| Consent per purpose and per field, enforced in the seed app | Done | tests: grant, use, withdraw, blocked, audit |
-| Data discovery, lineage, erasure with signed certificate, retention | Done | tests + erasure of user_402 on a scratch seed copy |
+| Consent management, erasure, retention | **Removed** at the owner's request (D50); competition consent/erasure criteria no longer met | restorable from git |
+| Data discovery and storage lineage for the seed app (read-only) | Done | integration tests |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
 | Dashboard (all 12 sections) | Done | clicked through against the live backend |
 | Browser extension (MV3): connections, trackers, pause, linking, policy link finder | Done | real headless Chrome on a local fake site |
@@ -22,7 +22,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Test results (last run)
 
-- Backend integration 80/80 · ML engine 7/7 · extension 5/5 · desktop 6/6 · shared 4/4 · `npm audit` 0 vulnerabilities
+- Backend integration 56/56 (consent and erasure suites removed) · unit 28/28 · ML engine 7/7 · extension 5/5 · desktop 6/6 · shared 4/4 · `npm audit` 0 vulnerabilities
 - Policy reader eval: 40 hand-written sentences, precision 1.0, recall 0.76 (sanity check, not a benchmark)
 
 ## Open questions for the owner
@@ -48,6 +48,7 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Removed consent, erasure and retention (code, tables via migration 0008, tests, pages); seed hook now telemetry only |
 | 2026-12-20 | ML engine: clearer "not running" message, health check on the AI page, `npm run dev:ml`; engine reads its token from `.env` |
 | 2026-12-20 | Added this STATUS.md and the rule to keep it updated |
 | 2026-12-20 | Phase 8: ML engine, policy reports, anomaly ranking, AI pages |

@@ -23,7 +23,7 @@ export default function AiIntelligence() {
           <div>Policy reading: rules ({status.data.policy_method}). On a small hand-written test set of 40 sentences it found the right topic with precision 1.0 and recall 0.76. That set was written by the same team, so real-world results will be lower.</div>
           <div>Unusual activity: {status.data.anomaly_model}, unsupervised, with no labelled data, so it has no accuracy figure. It only ranks activity for a person to review.</div>
           <div>Large language model: {status.data.llm ? 'on' : 'not used'}.</div>
-          <div className="text-xs text-zinc-500">Consent checks, erasure, affected-person counts, access control and audit integrity are deterministic code. No model can change them.</div>
+          <div className="text-xs text-zinc-500">Affected-person counts, access control and audit integrity are deterministic code. No model can change them.</div>
         </div>}
       </Card>
       {tenant.mode === 'enterprise' && (
