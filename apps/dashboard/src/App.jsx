@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2, Store, ShieldCheck, ExternalLink, Sparkles,
+  LayoutDashboard, User, Globe, FileText, Network, Activity, Siren, Brain, Monitor, Settings, LogOut, Database, Table2, Store, ShieldCheck, ExternalLink, Sparkles, Bell,
 } from 'lucide-react';
 import { api } from './api.js';
 import { closeLive, useLiveStatus } from './live.js';
@@ -19,12 +19,14 @@ import Policies from './pages/Policies.jsx';
 import AiIntelligence from './pages/AiIntelligence.jsx';
 import Assistant from './pages/Assistant.jsx';
 import SeedData from './pages/SeedData.jsx';
+import Alerts from './pages/Alerts.jsx';
+import { useAsync } from './useAsync.js';
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
 
 const GROUPS = [
-  { label: null, items: [{ to: '/', label: 'Overview', icon: LayoutDashboard, end: true }] },
+  { label: null, items: [{ to: '/', label: 'Overview', icon: LayoutDashboard, end: true }, { to: '/alerts', label: 'Alerts', icon: Bell, unread: true }] },
   { label: 'You', items: [
     { to: '/personal', label: 'Personal Privacy', icon: User },
     { to: '/websites', label: 'Websites and Trackers', icon: Globe },
@@ -41,6 +43,12 @@ const GROUPS = [
   { label: null, items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
 ];
 const NAV = GROUPS.flatMap((g) => g.items);
+
+function UnreadCount({ base }) {
+  const n = useAsync(() => api.get(`${base}/notifications?unread=1`), [base], ['notifications']);
+  const c = n.data?.unread ?? 0;
+  return c ? <span className="rounded-full bg-red-500/90 px-1.5 text-[10px] font-semibold text-white">{c > 99 ? '99+' : c}</span> : null;
+}
 
 export function Logo({ size = 30 }) {
   return (
@@ -81,7 +89,7 @@ export default function App() {
                       className={({ isActive }) => `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${isActive ? 'bg-brand-500/10 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100'}`}>
                       {({ isActive }) => <>
                         {isActive && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand-400" />}
-                        <n.icon size={16} className={isActive ? 'text-brand-400' : 'text-zinc-500 group-hover:text-zinc-300'} /><span className="flex-1 truncate">{n.label}</span>
+                        <n.icon size={16} className={isActive ? 'text-brand-400' : 'text-zinc-500 group-hover:text-zinc-300'} /><span className="flex-1 truncate">{n.label}</span>{n.unread && <UnreadCount base={`/tenants/${tenant.id}`} />}
                       </>}
                     </NavLink>
                   ))}
@@ -116,6 +124,7 @@ export default function App() {
             <Route path="/policies/*" element={<Policies />} />
             <Route path="/assistant" element={<Assistant />} />
             <Route path="/ai" element={<AiIntelligence />} />
+            <Route path="/alerts" element={<Alerts />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

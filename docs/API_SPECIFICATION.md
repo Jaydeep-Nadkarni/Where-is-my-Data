@@ -125,3 +125,41 @@ ML engine (internal, 127.0.0.1:8100, bearer ML_ENGINE_TOKEN): `GET /health`, `PO
 
 - Personal telemetry and policy analysis endpoints.
 - Scheduled retention runs (BullMQ) and live updates (Socket.IO).
+
+## AI features (D60)
+
+- `GET /tenants/:t/insights/status` returns {enabled, provider, model}.
+- `POST /tenants/:t/insights/ask` {question} returns {answer, sources[{key,lookup,argument,link}], lookups, cited_valid, model, advisory}. 503 `llm_not_configured` / `llm_unavailable`.
+- `GET /tenants/:t/insights/fix-first?explain=0|1` returns rule-ranked items, with optional AI tips.
+- `GET|POST /tenants/:t/insights/digest` returns the latest digest or writes a new one.
+- `GET|POST /tenants/:t/incidents/:id/explain` returns or writes the incident explainer.
+- `GET|POST /tenants/:t/policies/:id/insights` returns or writes the TL;DR, red flags and contradictions.
+- `POST /tenants/:t/incidents/:id/notify` accepts optional `{ai_wording: true}`.
+
+## Batch 2 (D61)
+
+- `GET /tenants/:t/tracking-reach?days=` returns companies with site_count, sites, share, domains.
+- `POST /device/fingerprints` (extension token) {fingerprints:[{day,page_host,technique: canvas|webgl|audio|fonts,script_host|null,count,first_seen,last_seen}]}.
+- `GET /tenants/:t/websites/:site` adds `fingerprinting[]`; `GET /websites` adds `sites[].fingerprinting`.
+- `GET /tenants/:t/exposure?keys=a,b` (lineage.read) returns a simulated leak scenario over real storage.
+- `GET /tenants/:t/sensitive-scan` (lineage.read) returns masked findings.
+- `GET /portal/export` (panel session) returns the customer's data as a JSON download.
+
+## Batch 3 (D62)
+
+- `POST /device/network` rows accept optional `idle_connections` (int >= 0); the server adds `country` (offline GeoIP, public IPs only).
+- `GET /tenants/:t/network` adds `processes[].privacy {version, score, level, deductions}`, `processes[].countries`, `idle_connections`, plus `countries[]`, `idle[]`, `geo_source`, `score_version`.
+- `POST /device/cookies` (extension token) {cookies:[{day,page_host,cookie_domain,name,days|null,secure,http_only,same_site}]}; values are rejected (strict schema).
+- `POST /device/consent` (extension token) {consent:[{day,page_host,banner,interacted,trackers_before[],visits,visits_with_trackers_before,first_seen,last_seen}]}.
+- `GET /tenants/:t/websites/:site` adds `cookies[]`, `consent {banner_seen, visits, visits_with_trackers_before_banner, trackers_before}`, `history[] {day, score, level, trackers}`; `GET /websites` adds `sites[].cookies`, `tracker_cookies`, `trackers_before_consent`.
+- `GET /tenants/:t/retention?days=` (lineage.read): customers with no activity for longer than the period (default from settings).
+- `GET /tenants/:t/minimisation` (lineage.read): per data kind, places kept, extra copies, times read, suggestion.
+- `GET /tenants/:t/staff-baseline` (incidents.read): per staff usual records/day, today, spike flag and rule.
+- `GET /tenants/:t/notifications?unread=1`, `POST .../notifications/read {ids?}` (none = all), `POST .../notifications/scan`.
+- `GET /tenants/:t/settings`, `PUT .../settings {retention_days?, alerts_off?[]}`; response includes `alert_kinds`.
+- `POST /tenants/:t/reports {kind: incident|customer, ref}` (incidents.read + lineage.read) → 201 {id, sha256, key_id}; `GET .../reports`, `GET .../reports/:id/verify`, `GET .../reports/:id/pdf` (application/pdf).
+
+## Free email breach check (D64)
+
+- `GET /tenants/:t/breach-check` adds `email_provider` (`xposedornot` | `haveibeenpwned`) and `email_provider_name`; `email_check_enabled` is now always true.
+- `POST /tenants/:t/breach-check/email {consent: true}` returns `source`, `source_name`, and breaches with optional `password_risk` and `industry` (XposedOrNot). 429 when the provider's limit is reached.

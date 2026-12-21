@@ -49,6 +49,11 @@ export function portalRoutes({ portal, tenantsService, rateLimiter, cookieSecure
     const data = await portal.me(req.portal);
     res.json({ ...data, csrf_token: await portal.rotateCsrf(parseCookies(req.get('cookie'))[PORTAL_COOKIE]) });
   });
+  r.get('/portal/export', session, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('Content-Disposition', `attachment; filename="my-data-${req.portal.ref}.json"`);
+    res.json(await portal.exportMine(req.portal));
+  });
   r.post('/portal/requests', session, validate({ body: z.object({ kind: z.literal('deletion'), reason: z.string().trim().max(1000).optional() }).strict() }), async (req, res) => {
     res.status(201).json(await portal.requestDeletion(req.portal, req.valid.body));
   });

@@ -2,7 +2,7 @@
 // Sign-in and all emails are simulated: codes and messages are shown here, nothing is sent outside the app.
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Inbox, KeyRound, LogOut, Mail, MailOpen, Package, ShieldAlert, ShoppingBag, Trash2, User } from 'lucide-react';
+import { Inbox, KeyRound, LogOut, Mail, MailOpen, Download, Package, ShieldAlert, ShoppingBag, Trash2, User } from 'lucide-react';
 import { ApiError } from '../api.js';
 import { Badge, Button, Card, Empty, ErrorBox, Input, Loading } from '../components/ui.jsx';
 
@@ -125,7 +125,7 @@ function MyData({ me }) {
           </dl>
         )}
       </Card>
-      <Card title="Where the shop keeps your data">
+      <Card title="Where the shop keeps your data" right={<a href="/api/v1/portal/export" download className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-brand-500/60"><Download size={13} />Download my data</a>}>
         {!me.stored_in ? <Empty>Unavailable.</Empty> : me.stored_in.total === 0 ? <p className="text-sm text-zinc-400">No personal data about you was found in the shop's storage.</p> : <>
           <p className="mb-3 text-sm text-zinc-400">{me.stored_in.total} records in {me.stored_in.places.length} places:</p>
           <div className="flex flex-wrap gap-2">{me.stored_in.places.map((k) => <Badge key={k} tone="amber">{PLACE[k] ?? k}</Badge>)}</div>

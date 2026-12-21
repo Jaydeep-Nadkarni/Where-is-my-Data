@@ -3,20 +3,28 @@
 // bodies (no "extraHeaders"/"requestBody"), so cookies, tokens, passwords and form data are never seen.
 // HTTPS contents are not visible to this extension, and nothing here claims they are.
 // The content script adds one more signal: the KINDS of personal data you submit in forms (never the values).
-import { observe, createAggregator, summariseTab, tabSafety, createFormAggregator } from './lib/collector.js';
-import { hostOf } from './lib/domains.js';
+import { observe, createAggregator, summariseTab, tabSafety, createFormAggregator, createFpAggregator, createKeyedQueue, describeCookie } from './lib/collector.js';
+import { hostOf, registrableDomain } from './lib/domains.js';
+import { classifyHost } from './lib/trackers.js';
 import { DATA_KINDS } from './lib/safety.js';
 
 const FLUSH_ALARM = 'wimd-flush';
 const pending = createAggregator();
 const forms = createFormAggregator();
+const fps = createFpAggregator();
+const cookies = createKeyedQueue((r) => `${r.day}|${r.page_host}|${r.cookie_domain}|${r.name}`, (o, n) => { o.days = n.days; });
+const consents = createKeyedQueue((r) => `${r.day}|${r.page_host}|${r.banner}`, (o, n) => {
+  o.visits += 1; if (n.trackers_before.length) o.visits_with_trackers_before += 1;
+  o.trackers_before = [...new Set([...o.trackers_before, ...n.trackers_before])].slice(0, 30); o.last_seen = n.last_seen;
+});
 const tabs = new Map(); // tabId -> { pageHost, hosts: { host: count }, insecure, formKinds, formInsecure, warned }
 let settings = { paused: false, backendUrl: '', deviceToken: '', deviceName: '', revoked: false, warnings: true };
 let ready = (async () => {
   settings = { ...settings, ...(await chrome.storage.local.get(['paused', 'backendUrl', 'deviceToken', 'deviceName', 'revoked', 'deviceId', 'warnings'])) };
-  const s = await chrome.storage.session.get(['pending', 'tabs', 'forms']);
+  const s = await chrome.storage.session.get(['pending', 'tabs', 'forms', 'fps', 'cookies', 'consents']);
   pending.load(s.pending);
   forms.restore(s.forms);
+  fps.restore(s.fps); cookies.restore(s.cookies); consents.restore(s.consents);
   for (const [id, t] of Object.entries(s.tabs ?? {})) tabs.set(Number(id), t);
 })();
 
@@ -30,7 +38,7 @@ function persistSoon() {
   if (saveTimer) return;
   saveTimer = setTimeout(async () => {
     saveTimer = null;
-    await chrome.storage.session.set({ pending: pending.toJSON(), tabs: Object.fromEntries(tabs), forms: forms.toJSON() });
+    await chrome.storage.session.set({ pending: pending.toJSON(), tabs: Object.fromEntries(tabs), forms: forms.toJSON(), fps: fps.toJSON(), cookies: cookies.toJSON(), consents: consents.toJSON() });
   }, 2000);
 }
 
@@ -42,6 +50,10 @@ function onRequest(details) {
   if (details.type === 'main_frame') tabs.set(details.tabId, { pageHost: o.pageHost, hosts: {}, insecure: o.insecure, formKinds: [], formInsecure: false, warned: false });
   const t = tabs.get(details.tabId) ?? { pageHost: o.pageHost, hosts: {}, formKinds: [] };
   t.hosts[o.requestHost] = (t.hosts[o.requestHost] ?? 0) + 1;
+  // D62 feature 11: when each tracker company first loaded on this page (ms since epoch), for the consent check.
+  const trk = classifyHost(o.requestHost);
+  if (trk) { t.trackerAt ??= {}; t.trackerAt[registrableDomain(o.requestHost)] ??= Date.now(); }
+  if (details.type === 'main_frame') t.loadedAt = Date.now();
   tabs.set(details.tabId, t);
   if (settings.deviceToken && !settings.revoked) pending.add(o);
   badgeSoon(details.tabId);
@@ -78,7 +90,7 @@ function maybeWarn(tabId) {
   chrome.tabs.sendMessage(tabId, { cmd: 'warn', score: r.safety.score, reasons: r.safety.deductions.map((d) => d.reason) }).catch(() => {});
 }
 chrome.tabs.onUpdated.addListener((tabId, info) => {
-  if (info.status === 'complete') setTimeout(() => ready.then(() => maybeWarn(tabId)), 2500);
+  if (info.status === 'complete') { setTimeout(() => ready.then(() => maybeWarn(tabId)), 2500); setTimeout(() => ready.then(() => collectCookies(tabId)), 4000); }
 });
 
 // A form was submitted on a page (from the content script): kinds and destination host only.
@@ -97,6 +109,65 @@ function onForm(tabId, msg) {
   persistSoon();
   const r = safetyOf(tabId);
   if (r?.safety.warn && settings.warnings !== false) chrome.tabs.sendMessage(tabId, { cmd: 'warn', score: r.safety.score, reasons: r.safety.deductions.map((d) => d.reason) }).catch(() => {});
+}
+
+// A page script used a fingerprinting technique (from content-fp.js via content.js). Technique and host only.
+const FP_TECHNIQUES = new Set(['canvas', 'webgl', 'audio', 'fonts']);
+function onFp(tabId, msg) {
+  const t = tabs.get(tabId);
+  if (!t || settings.paused || !FP_TECHNIQUES.has(msg.technique)) return;
+  const scriptHost = msg.scriptHost ? hostOf(`https://${String(msg.scriptHost)}/`) : null;
+  t.fp = [...new Set([...(t.fp ?? []), msg.technique])];
+  if (settings.deviceToken && !settings.revoked) fps.add({ day: new Date().toISOString().slice(0, 10), pageHost: t.pageHost, technique: msg.technique, scriptHost });
+  persistSoon();
+}
+
+async function flushFps() {
+  if (!fps.size) return 0;
+  const batch = fps.take(200);
+  try {
+    const res = await post('/api/v1/device/fingerprints', { fingerprints: batch });
+    if (!res.ok) { fps.restore(batch); return 0; }
+    return batch.length;
+  } catch { fps.restore(batch); return 0; }
+}
+
+// D62 feature 11: the content script reports the first click/key press (or a 20 s timeout) and whether a cookie
+// banner was visible. Trackers that loaded before that moment loaded before you could answer the banner. Inferred.
+function onConsent(tabId, msg) {
+  const t = tabs.get(tabId);
+  if (!t || settings.paused || t.consentDone) return;
+  t.consentDone = true;
+  const at = Date.now() - Math.max(0, Math.min(60_000, Number(msg.msSince) || 0));
+  const before = Object.entries(t.trackerAt ?? {}).filter(([, ts]) => ts <= at).map(([site]) => site).sort();
+  t.trackersBeforeConsent = before; t.banner = Boolean(msg.banner);
+  if (settings.deviceToken && !settings.revoked) {
+    const iso = new Date().toISOString();
+    consents.add({ day: iso.slice(0, 10), page_host: t.pageHost, banner: Boolean(msg.banner), interacted: Boolean(msg.interacted), trackers_before: before.slice(0, 30), visits: 1, visits_with_trackers_before: before.length ? 1 : 0, first_seen: iso, last_seen: iso });
+  }
+  persistSoon();
+}
+
+// D62 feature 9: after a page loads, list the cookies set by the third-party sites it contacted (names, lifetime
+// and flags only; cookie values are never read into storage or sent).
+async function collectCookies(tabId) {
+  const t = tabs.get(tabId);
+  if (!t || settings.paused || !settings.deviceToken || settings.revoked || t.cookiesDone || !chrome.cookies) return;
+  t.cookiesDone = true;
+  const summary = summariseTab(t.pageHost, t.hosts);
+  const day = new Date().toISOString().slice(0, 10);
+  for (const d of summary.destinations.filter((x) => x.third_party).slice(0, 25)) {
+    try {
+      for (const c of (await chrome.cookies.getAll({ domain: d.site })).slice(0, 40)) cookies.add({ day, page_host: t.pageHost, ...describeCookie(c) });
+    } catch { /* ignore */ }
+  }
+  persistSoon();
+}
+
+async function flushQueue(q, path, key) {
+  if (!q.size) return 0;
+  const batch = q.take(200);
+  try { const res = await post(path, { [key]: batch }); if (!res.ok) { q.restore(batch); return 0; } return batch.length; } catch { q.restore(batch); return 0; }
 }
 
 // onResponseStarted = a response came back from that destination (evidence level 1: connection observed).
@@ -125,11 +196,14 @@ async function flush() {
   await ready;
   if (!settings.deviceToken || settings.revoked || settings.paused) return { sent: 0 };
   const sentForms = await flushForms();
+  await flushFps();
+  await flushQueue(cookies, '/api/v1/device/cookies', 'cookies');
+  await flushQueue(consents, '/api/v1/device/consent', 'consent');
   if (!pending.size) { persistSoon(); return { sent: 0, forms: sentForms }; }
   const batch = pending.take(500);
   try {
     const res = await post('/api/v1/device/connections', { connections: batch });
-    if (res.status === 401) { await chrome.storage.local.set({ revoked: true }); pending.clear(); forms.clear(); return { error: 'revoked' }; }
+    if (res.status === 401) { await chrome.storage.local.set({ revoked: true }); pending.clear(); forms.clear(); fps.clear(); cookies.clear(); consents.clear(); return { error: 'revoked' }; }
     if (!res.ok) { pending.restore(batch); return { error: `backend answered ${res.status}` }; }
     await chrome.storage.local.set({ lastUpload: new Date().toISOString() });
     return { sent: batch.length, forms: sentForms };
@@ -145,20 +219,22 @@ chrome.alarms.onAlarm.addListener((a) => { if (a.name === FLUSH_ALARM) flush(); 
 // Messages from our own popup/options pages only (sender.id check), with a fixed set of commands.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || typeof msg?.cmd !== 'string') return false;
-  // The only command a content script (a sender with a tab) may send is 'form'.
+  // The only commands a content script (a sender with a tab) may send are 'form', 'fp' and 'consent'.
   if (sender.tab) {
     if (msg.cmd === 'form' && Number.isInteger(sender.tab.id)) ready.then(() => onForm(sender.tab.id, msg));
+    if (msg.cmd === 'fp' && Number.isInteger(sender.tab.id)) ready.then(() => onFp(sender.tab.id, msg));
+    if (msg.cmd === 'consent' && Number.isInteger(sender.tab.id)) ready.then(() => onConsent(sender.tab.id, msg));
     return false;
   }
   (async () => {
     await ready;
     if (msg.cmd === 'tabSummary' && Number.isInteger(msg.tabId)) {
       const r = safetyOf(msg.tabId);
-      return reply(r ? { ...r.summary, safety: r.safety, form_kinds: tabs.get(msg.tabId).formKinds ?? [] } : null);
+      return reply(r ? { ...r.summary, safety: r.safety, form_kinds: tabs.get(msg.tabId).formKinds ?? [], fingerprinting: tabs.get(msg.tabId).fp ?? [], trackers_before_consent: tabs.get(msg.tabId).trackersBeforeConsent ?? null, banner: tabs.get(msg.tabId).banner ?? null } : null);
     }
-    if (msg.cmd === 'status') return reply({ paused: settings.paused, enrolled: Boolean(settings.deviceToken), revoked: settings.revoked, pending: pending.size + forms.size, warnings: settings.warnings !== false, dropped: pending.dropped, backendUrl: settings.backendUrl, deviceName: settings.deviceName, lastUpload: (await chrome.storage.local.get('lastUpload')).lastUpload ?? null });
+    if (msg.cmd === 'status') return reply({ paused: settings.paused, enrolled: Boolean(settings.deviceToken), revoked: settings.revoked, pending: pending.size + forms.size + fps.size + cookies.size + consents.size, warnings: settings.warnings !== false, dropped: pending.dropped, backendUrl: settings.backendUrl, deviceName: settings.deviceName, lastUpload: (await chrome.storage.local.get('lastUpload')).lastUpload ?? null });
     if (msg.cmd === 'flush') return reply(await flush());
-    if (msg.cmd === 'clearLocal') { pending.clear(); forms.clear(); tabs.clear(); await chrome.storage.session.clear(); return reply({ ok: true }); }
+    if (msg.cmd === 'clearLocal') { pending.clear(); forms.clear(); fps.clear(); cookies.clear(); consents.clear(); tabs.clear(); await chrome.storage.session.clear(); return reply({ ok: true }); }
     return reply({ error: 'unknown command' });
   })();
   return true;

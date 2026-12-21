@@ -23,10 +23,14 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 | Data Lineage → Seed customers: pick any of the 500 customers and see a graph of where their data is stored, how it was copied between places, and which staff read or exported it (D56) | Done | integration tests; build passes; not yet viewed in the browser on your account |
 | Breach detection rules, incidents, affected people, notice drafts | Done | tests + live seed telemetry |
 | Dashboard (all 12 sections) | Done | clicked through against the live backend |
+| World map shows India per the Government of India's official boundaries: all of Jammu & Kashmir and Ladakh (incl. PoK, Gilgit-Baltistan, Aksai Chin, Shaksgam), Arunachal Pradesh, Andaman & Nicobar and Lakshadweep (D63) | Done | points checked inside India by script; South Asia rendered and checked by eye |
+| Batch 3 (D62): per-app privacy score, world map of destination countries, idle-time watcher and first-time tracker notifications in the desktop app; third-party cookie list, tracking before cookie consent, opt-out links and safety history per website; retention scan, unused-data report and staff activity baseline on Seed Data; Alerts page (notification centre, checked every minute) with settings; signed PDF evidence reports for incidents and customers | Done | 6 new integration tests, 2 extension tests, 1 desktop test; dashboard builds; screens not yet viewed in the browser (pane is signed out) |
+| Batch 2 (D61): tracking reach ('Who follows you around' on Websites); fingerprinting detector in the extension (canvas, WebGL, audio, fonts; technique and script site only); leak blast-radius simulator and sensitive-data finder on Seed Data; 'Download my data' in the customer panel | Done | 5 new integration tests + 1 extension test; detector checked in a real browser on a test page (all 4 techniques caught) |
+| AI batch 1 (D60): AI Assistant page with 'Ask your data' (fixed read-only lookups, cited sources, no customer names sent to the LLM), weekly digest, fix-first list (rule-ranked, optional AI tips); incident explainer; policy TL;DR, red flags and says-vs-does; optional AI wording for simulated breach notices | Done | 7 new integration tests with a stubbed Groq; live run against Groq: cited answer in 1.7 s, prompt-injection question refused, digest written |
 | New visual design for website and desktop app (D59): ink palette, brand blue, Inter font, grouped sidebar, new sign-in and Overview home, desktop header/status/program cards, app icon | Done | checked in the browser (Overview, Websites, AI); desktop page rendered with stub data; packaged exe opens with the new icon |
 | Browser extension (MV3): connections, trackers, pause, linking, policy link finder | Done | real headless Chrome on a local fake site |
 | Personal breach check: password (k-anonymity) | Done | real Pwned Passwords API |
-| Personal breach check: email (HIBP) | Built, off | needs paid `HIBP_API_KEY`; tested against a stand-in only |
+| Personal breach check: email | Done: free XposedOrNot by default, Have I Been Pwned when `HIBP_API_KEY` is set (D64). Consent tick-box before each check names the service | integration tests with stand-ins for both; XposedOrNot response format checked live with the synthetic address test@example.com (your email was not sent) |
 | Desktop app (Electron) + Windows connection agent | Done | real run on the dev PC, revocation checked |
 | Desktop Windows installer: `npm run dist -w @wimd/desktop` → `apps/desktop/dist/Where is my Data Setup 0.1.0.exe` (unsigned, per-user install, D58) | Done | built; packaged app started and opened its window; installer itself not run by me |
 | ML engine: policy reader, observed vs declared, anomaly ranking | Done | engine tests, live mozilla.org policy, real engine in backend tests |
@@ -41,14 +45,13 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 ## Test results (last run)
 
-- Backend integration 78/78 · unit 28/28 · ML engine 12/12 · extension 7/7 · desktop 6/6 · shared 9/9 · schemas 5/5 · dashboard builds
+- Backend integration 99/99 · unit 28/28 · extension 10/10 · desktop 7/7 · dashboard builds (this change); ML engine 12/12 · shared 9/9 · schemas 5/5 (earlier run, unchanged)
 - Policy reader eval (40 hand-written sentences, sanity check, not a benchmark): rules precision 1.0 / recall 0.76; Groq LLM precision 1.0 / recall 0.85
 
 ## Open questions for the owner
 
-- 25-feature proposal (docs/PROPOSAL_25_FEATURES.md): waiting for approval and build order.
+- All 25 planned features built (D60-D62). Reload the extension (version 0.4.0) and reinstall the desktop app to get the new parts.
 
-- Email breach check: needs a paid HIBP key if wanted for the demo.
 
 - Legacy enterprise rows are hidden, not deleted; delete them?
 
@@ -61,6 +64,11 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 - Safety score is a heuristic (safety-v1), not a security audit. Form check sees kinds, not whether a tracker actually received them (shown as inferred).
 - After updating the extension, it must be reloaded in chrome://extensions.
 - No automated UI tests.
+- XposedOrNot's free API allows 25 email checks an hour and 100 a day per IP, is for personal low-volume use, and its breach list is smaller than HIBP's. The email is sent to it only after the consent tick.
+- Country is from offline GeoIP and is approximate; a server's country is not where data finally ends up (CDNs, cloud regions).
+- Cookie-banner check uses timing and an "Accept" button near the word cookie; it can miss banners. Shown as inferred.
+- Alerts are fixed rules and can be noisy; staff identities are as reported by the shop (unverified).
+- Retention scan only reports; nothing is deleted automatically.
 - Groq free tier allows 8,000 tokens a minute, so a long policy takes 20 s to 2 min; past 120 sentences or the time budget, the rest is read by the keyword rules (the report says so). Policy text is sent to Groq; nothing personal is.
 - The ML engine window started by start.bat must be restarted to pick up the LLM.
 - User panel sign-in is simulated (code shown on screen), and the start screen tells anyone whether an email is a customer; fine for synthetic data, not for real users.
@@ -73,6 +81,11 @@ Detailed feature-by-feature evidence lives in `docs/IMPLEMENTATION_STATUS.md`; d
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Free email breach check through XposedOrNot; HIBP still used when a key is set (D64) |
+| 2026-12-20 | World map now draws India with the Government of India's official boundaries (Natural Earth India point of view, D63) |
+| 2026-12-20 | Batch 3: last 13 features: app privacy score, world map, idle watcher, tracker alerts, cookies, consent timing, opt-outs, safety history, retention scan, unused-data report, staff baseline, alerts centre, signed PDF reports (D62, migrations 0015-0017) |
+| 2026-12-20 | Batch 2: tracking reach, fingerprinting detector, leak simulator, sensitive-data finder, download my data (D61) |
+| 2026-12-20 | AI batch 1: assistant, digest, fix-first, incident explainer, policy insights, AI notice wording (D60) |
 | 2026-12-20 | Proposal for 25 new features and a more useful AI (not built) |
 | 2026-12-20 | New visual design for the website and desktop app; app icon (D59) |
 | 2026-12-20 | Windows installer for the desktop app (D58) |

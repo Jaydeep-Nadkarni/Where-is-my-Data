@@ -31,7 +31,7 @@ h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--strong); letter-
 .pill.paused { background: var(--amber-soft); color: var(--amber); } .pill.off { background: var(--red-soft); color: var(--red); }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(52 211 153 / .55); } 70% { box-shadow: 0 0 0 7px rgb(52 211 153 / 0); } 100% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0); } }
 @media (prefers-reduced-motion: reduce) { .pill.on .dot { animation: none; } }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 16px; }
 .stat { padding: 16px 18px; } .stat-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 500; }
 .stat b { display: block; margin: 8px 0 2px; font-size: 30px; font-weight: 600; letter-spacing: -.02em; color: var(--strong); font-variant-numeric: tabular-nums; }
 .chip { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; font-size: 13px; font-weight: 700; }
@@ -67,3 +67,10 @@ input:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px r
 a { color: var(--brand-2); }
 [hidden] { display: none !important; }
 @media (max-width: 900px) { .proc { grid-template-columns: 1fr; } .linkcard .grid3 { grid-template-columns: 1fr; } }
+.small-b { font-size: 20px !important; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.toggle input { width: auto; margin: 0; display: inline-block; accent-color: var(--brand); }
+.alerts { padding: 8px 12px; display: grid; gap: 6px; }
+.alert { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; border: 1px solid rgb(251 191 36 / .25); background: var(--amber-soft); font-size: 12px; }
+.alert b { color: var(--strong); } .alert .when { margin-left: auto; color: var(--dim); font-size: 11px; }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }

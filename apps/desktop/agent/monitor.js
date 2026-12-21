@@ -9,7 +9,10 @@ import { parseNetstat, parseTasklist, scopeOf } from './parse.js';
 const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { windowsHide: true, maxBuffer: 8 << 20, timeout: 10_000 }, (e, out) => (e ? rej(e) : res(out))));
 export const MAX_ROWS = 5000;
 
-export function createMonitor({ intervalMs = 5000, exec = run, reverse = (ip) => dns.reverse(ip), now = () => new Date() } = {}) {
+// idleSeconds: seconds since the last keyboard/mouse input (Electron powerMonitor); a NEW connection opened while
+// idle for IDLE_AFTER seconds or more is counted in idle_connections (D62, feature 17).
+export const IDLE_AFTER = 300;
+export function createMonitor({ intervalMs = 5000, exec = run, reverse = (ip) => dns.reverse(ip), now = () => new Date(), idleSeconds = () => 0, onSnapshot = () => {} } = {}) {
   const rows = new Map(); const seen = new Map(); // seen: connection key -> true (count each live connection once)
   const names = new Map(); let timer = null; let dropped = 0; let lastSnapshot = [];
 
@@ -27,6 +30,7 @@ export function createMonitor({ intervalMs = 5000, exec = run, reverse = (ip) =>
   async function tick() {
     const [ns, tl] = await Promise.all([exec('netstat', ['-ano', '-p', 'TCP']), exec('tasklist', ['/fo', 'csv', '/nh'])]);
     const procs = parseTasklist(tl); const at = now(); const live = new Set();
+    let idle = false; try { idle = idleSeconds() >= IDLE_AFTER; } catch { /* unknown: not idle */ }
     const snap = [];
     for (const c of parseNetstat(ns)) {
       const scope = scopeOf(c.remoteIp);
@@ -40,12 +44,13 @@ export function createMonitor({ intervalMs = 5000, exec = run, reverse = (ip) =>
       const key = `${day}|${process}|${c.remoteIp}|${c.remotePort}`;
       const r = rows.get(key);
       const isNew = !seen.has(connKey);
-      if (r) { r.last_seen = at.toISOString(); r.remote_host ??= host; if (isNew) r.connections += 1; }
-      else if (rows.size < MAX_ROWS) rows.set(key, { day, process, remote_ip: c.remoteIp, remote_port: c.remotePort, protocol: 'tcp', remote_host: host, scope, connections: 1, first_seen: at.toISOString(), last_seen: at.toISOString() });
+      if (r) { r.last_seen = at.toISOString(); r.remote_host ??= host; if (isNew) { r.connections += 1; if (idle) r.idle_connections += 1; } }
+      else if (rows.size < MAX_ROWS) rows.set(key, { day, process, remote_ip: c.remoteIp, remote_port: c.remotePort, protocol: 'tcp', remote_host: host, scope, connections: 1, idle_connections: isNew && idle ? 1 : 0, first_seen: at.toISOString(), last_seen: at.toISOString() });
       else dropped += 1;
     }
     seen.clear(); for (const k of live) seen.set(k, true);
     lastSnapshot = snap;
+    try { onSnapshot(snap); } catch { /* alerts must never stop monitoring */ }
     return snap;
   }
 

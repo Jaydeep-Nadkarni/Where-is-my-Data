@@ -108,6 +108,29 @@ export function createPortalService({ pool, audit, lineage, deletion, onChange =
     }));
   }
 
+  // D61: everything the shop holds about this person, as one JSON file (right to access). Audited, counts only.
+  async function exportMine(p) {
+    const base = await me(p);
+    const a = lineage.adapter();
+    const identity = a.resolveIdentity(p.ref);
+    const found = identity ? a.discover(identity) : {};
+    return withTenant(pool, p.tenantId, async (c) => {
+      const accesses = (await c.query(
+        `SELECT type, actor_id, actor_verified, occurred_at FROM ingested_events WHERE tenant_id = $1 AND (payload->>'subject_ref' = $2 OR payload->'record_ids' ? $2)
+         ORDER BY occurred_at DESC LIMIT 500`, [p.tenantId, p.ref])).rows;
+      await audit.append(c, { tenantId: p.tenantId, actor: { type: 'subject', id: p.subjectId }, action: 'subject.data_exported', target: { type: 'data_subject', id: p.subjectId },
+        details: { orders: base.orders.length, tickets: base.tickets.length, accesses: accesses.length } });
+      const { csrf_token: _c, simulated_sign_in: _s, ...rest } = base;
+      return {
+        format: 'wimd-subject-export-v1', exported_at: new Date().toISOString(), customer_id: p.ref,
+        note: 'Everything the demo shop (seed app) stores about you, as found by Where is my Data. Copies outside the shop are not covered.',
+        ...rest,
+        storage_places: Object.entries(found).map(([key, v]) => ({ key, records_found: v.found ?? 0, uncertain_matches: v.uncertain ?? 0, error: v.error ?? null })),
+        who_accessed_your_data: accesses.map((x) => ({ what: x.type, staff_id: x.actor_id, staff_id_verified: x.actor_verified, at: x.occurred_at })),
+      };
+    });
+  }
+
   async function requestDeletion(p, { reason }) {
     const r = await withTenant(pool, p.tenantId, async (c) => {
       let row;
@@ -221,5 +244,5 @@ export function createPortalService({ pool, audit, lineage, deletion, onChange =
   const notificationCount = (tenantId, incidentId) => withTenant(pool, tenantId, async (c) => (await c.query(
     "SELECT count(*)::int AS sent, count(read_at)::int AS read FROM subject_messages WHERE tenant_id = $1 AND incident_id = $2 AND kind = 'breach_notice'", [tenantId, incidentId])).rows[0]);
 
-  return { start, verify, resolve, checkCsrf, rotateCsrf, logout, me, requestDeletion, withdraw, markRead, listRequests, decide, notifyAffected, notificationCount };
+  return { start, verify, resolve, checkCsrf, rotateCsrf, logout, me, exportMine, requestDeletion, withdraw, markRead, listRequests, decide, notifyAffected, notificationCount };
 }

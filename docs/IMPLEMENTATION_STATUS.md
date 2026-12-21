@@ -76,3 +76,21 @@ Last updated: 2026-12-20 (end of Phase 8)
 4. Optional: LLM clause extraction with structured output, if an API key is provided.
 
 AI limits: rules miss paraphrased clauses (recall 0.76 on our own set); PDFs not supported; anomaly ranking needs at least 8 actor-days.
+
+## Batch 3 (D62), 2026-12-20
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| 14 Per-app privacy score | Implemented, tested | batch3 integration test (scores, deductions) |
+| 15 First-time tracker alerts (desktop notification + Alerts page) | Implemented; native notification not seen on screen | desktop test for snapshots; integration test for the backend alert |
+| 16 World map of destination countries | Implemented; map uses Natural Earth default boundaries (India view pending owner's yes) | integration test for countries; build passes |
+| 17 Idle-time watcher | Implemented, tested | desktop unit test, integration test |
+| 9 Third-party cookie list (no values) | Implemented, tested | extension unit test, integration test (value field refused) |
+| 11 Tracking before cookie consent | Implemented, inferred | integration test; not yet run in a real browser |
+| 12 Opt-out links | Implemented (curated list) | build passes |
+| 13 Safety history and drop alert | Implemented, tested | integration test |
+| 18 Retention scan | Implemented, tested (read-only) | integration test on a scratch seed copy |
+| 20 Staff behaviour baseline and alert | Implemented, tested | unit-style test of the rule; alert rule in integration test |
+| 21 Data-minimisation report | Implemented, tested | integration test |
+| 24 Signed PDF evidence report | Implemented, tested | integration test: verify ok, PDF bytes, tamper detected |
+| 25 Notification centre | Implemented, tested | integration test: dedup, settings, read, tenant isolation |

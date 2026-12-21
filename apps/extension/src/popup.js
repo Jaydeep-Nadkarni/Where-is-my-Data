@@ -26,6 +26,8 @@ async function render() {
   $('warn').hidden = !safety.warn;
   $('reasons').replaceChildren(...(safety.deductions.length ? safety.deductions.map((d) => el('li', {}, el('span', { className: 'pts', textContent: `-${d.points}` }), ' ', d.reason)) : [el('li', { className: 'muted', textContent: 'No risks observed on this page.' })]));
   $('kinds').textContent = s.form_kinds?.length ? `You entered here: ${s.form_kinds.join(', ')} (kinds only, values are never stored).` : '';
+  $('consent').textContent = s.banner && s.trackers_before_consent?.length ? `Loaded ${s.trackers_before_consent.length} tracker${s.trackers_before_consent.length > 1 ? 's' : ''} before you answered the cookie banner (${s.trackers_before_consent.slice(0, 3).join(', ')}). Inferred.` : '';
+  $('fp').textContent = s.fingerprinting?.length ? `Possible fingerprinting on this page: ${s.fingerprinting.join(', ')} (inferred from the browser features its scripts used).` : '';
   $('n-dest').textContent = s.destinations.length; $('n-third').textContent = s.third_party; $('n-track').textContent = s.trackers;
   $('list').replaceChildren(...s.destinations.slice(0, 40).map((d) => el('li', {},
     el('div', { className: 'row' }, el('span', { textContent: d.site }), el('span', { className: 'muted small', textContent: `${d.count} req` })),

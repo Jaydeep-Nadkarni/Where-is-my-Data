@@ -6,6 +6,7 @@ import { useSession } from '../App.jsx';
 import { IncidentExplainer } from '../components/AiNotes.jsx';
 import { useAsync } from '../useAsync.js';
 import { Badge, Button, Card, ErrorBox, Evidence, Input, Loading, Page, Table, fmtDate, statusTone } from '../components/ui.jsx';
+import { ReportButton } from '../components/ReportButton.jsx';
 import { EmailCheck, PasswordCheck } from './Personal.jsx';
 
 export default function Incidents() {
@@ -25,7 +26,7 @@ function List() {
     <Page title="Incidents" subtitle="Has your data leaked? Check your email and passwords against known breaches, and review suspicious activity in the connected seed app."
       actions={['admin', 'owner'].includes(tenant.role) && <Button variant="secondary" icon={RefreshCw} onClick={run}>Run detection now</Button>}>
       <div className="grid gap-4 lg:grid-cols-2">
-        <EmailCheck base={base} email={me.user.email} enabled={cfg.data?.email_check_enabled} loading={cfg.loading} />
+        <EmailCheck base={base} email={me.user.email} enabled={cfg.data?.email_check_enabled} loading={cfg.loading} provider={cfg.data?.email_provider_name} />
         <PasswordCheck base={base} />
       </div>
       <ErrorBox error={error ?? list.error} />
@@ -98,6 +99,7 @@ function Detail() {
           { key: 'rows', label: 'Rows' }, { key: 'columns', label: 'Columns', render: (e) => e.columns?.join(', ') }, { key: 'occurred_at', label: 'When', render: (e) => fmtDate(e.occurred_at) },
         ]} />
       </Card>
+      <div className="mt-4 flex justify-end"><ReportButton base={base} kind="incident" refId={id} label="Signed PDF evidence report" /></div>
       <IncidentExplainer base={base} id={id} />
       <NotifyPeople base={base} id={id} confirmed={drafts.data?.state === 'confirmed'} affected={i.affected.subjects} />
       {drafts.data && (
